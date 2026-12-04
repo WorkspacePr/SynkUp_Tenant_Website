@@ -2,18 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 
-import { getTenantSettings } from "@/features/dashboard/api/tenant-settings";
 import { cn } from "@/utils";
 
-import { CommandSearchBar, CompactSelect } from "../cards/ShowcaseParts";
-import type { CommandBarConfig, RoleKey, SelectOption } from "../types";
+import { CompactSelect } from "../cards/ShowcaseParts";
+import { TenantSearchBar } from "./TenantSearchBar";
+import type { TenantSearchResult } from "@/features/dashboard/api/tenant-search";
+import type { RoleKey, SelectOption } from "../types";
 
 type ShowcaseNavbarProps = {
   darkMode: boolean;
   role: RoleKey;
   roleLabel: string;
+  accountName: string;
+  accountEmail: string;
   roleOptions: SelectOption[];
   activeScope: string;
   compactScopeLabel: string;
@@ -24,7 +27,8 @@ type ShowcaseNavbarProps = {
   onLogout: () => void;
   isLoggingOut?: boolean;
   settingsHref: string;
-  commandBar?: CommandBarConfig;
+  searchIdentity?: { organizationId?: number; userId?: number; unitId?: number; audienceId?: number };
+  scopeForSearchResult: (item: TenantSearchResult) => string | undefined;
   navigationDisabled?: boolean;
 };
 
@@ -32,6 +36,8 @@ export function ShowcaseNavbar({
   darkMode,
   role,
   roleLabel,
+  accountName,
+  accountEmail,
   roleOptions,
   activeScope,
   compactScopeLabel,
@@ -42,11 +48,12 @@ export function ShowcaseNavbar({
   onLogout,
   isLoggingOut = false,
   settingsHref,
-  commandBar,
+  searchIdentity,
+  scopeForSearchResult,
   navigationDisabled = false,
 }: ShowcaseNavbarProps) {
   const [profileOpen, setProfileOpen] = useState(false);
-  const [account, setAccount] = useState({ name: "Loading...", email: "" });
+  const initials = accountName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toLocaleUpperCase()).join("") || "A";
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,22 +67,10 @@ export function ShowcaseNavbar({
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void getTenantSettings().then((result) => {
-      if (!active || !result.success) return;
-      const user = result.data.current_user;
-      const name = user.full_name.trim() || [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email;
-      setAccount({ name, email: user.email });
-    });
-    return () => { active = false; };
-  }, []);
-
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 shrink-0 border-b px-4 py-3 sm:px-8 sm:py-4 lg:px-8",
-        darkMode ? "border-slate-800 bg-[#09131f]" : "border-slate-100 bg-white",
+        "sticky top-0 z-20 shrink-0 border-b border-border bg-card px-4 py-3 sm:px-6 lg:px-8",
       )}
     >
       <div className="flex items-center gap-2 sm:gap-4">
@@ -83,32 +78,20 @@ export function ShowcaseNavbar({
           type="button"
           onClick={onToggleSidebar}
           disabled={navigationDisabled}
+          aria-label="Toggle dashboard navigation"
           className={cn(
-            "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-            darkMode ? "bg-slate-900 text-white" : "text-slate-900",
+            "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             navigationDisabled && "cursor-not-allowed opacity-45",
           )}
         >
-          <Menu className="h-7 w-7" />
+          <Menu className="h-5 w-5" />
         </button>
 
-        {commandBar ? (
+        {searchIdentity ? (
           <div className={cn("hidden min-w-0 flex-1 md:flex md:max-w-105", navigationDisabled && "pointer-events-none opacity-45")}>
-            <CommandSearchBar commandBar={commandBar} darkMode={darkMode} />
+            <TenantSearchBar key={`${role}:${searchIdentity.organizationId}:${searchIdentity.userId}`} role={role} {...searchIdentity} onScopeChange={onScopeChange} scopeForResult={scopeForSearchResult} />
           </div>
-        ) : (
-          <div
-            className={cn(
-              "hidden min-h-12 flex-1 items-center gap-3 rounded-lg px-4 md:flex md:max-w-105",
-              darkMode ? "bg-slate-900 text-slate-400" : "bg-slate-100 text-slate-400",
-            )}
-          >
-            <Search className="h-4 w-4" />
-            <span className="text-sm">
-              Search users, units, audiences, sessions...
-            </span>
-          </div>
-        )}
+        ) : null}
 
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
           <CompactSelect
@@ -152,24 +135,14 @@ export function ShowcaseNavbar({
             disabled={navigationDisabled}
           />
 
-          <button
-            type="button"
-            disabled={navigationDisabled}
-            className={cn(
-              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-              darkMode ? "text-white" : "text-slate-900",
-              navigationDisabled && "cursor-not-allowed opacity-45",
-            )}
-          >
-            <Bell className="h-5 w-5" />
-          </button>
-
           <div ref={profileRef} className="relative flex items-center gap-3">
             <button
               type="button"
               onClick={() => setProfileOpen((current) => !current)}
+              aria-label="Account menu"
+              aria-expanded={profileOpen}
               className={cn(
-                "flex items-center gap-3 rounded-full transition",
+                "flex items-center gap-3 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 profileOpen && (darkMode ? "bg-slate-900/70" : "bg-slate-100"),
               )}
             >
@@ -180,7 +153,7 @@ export function ShowcaseNavbar({
                     darkMode ? "text-white" : "text-slate-900",
                   )}
                 >
-                  {account.name}
+                  {accountName}
                 </div>
                 <div
                   className={cn(
@@ -191,7 +164,7 @@ export function ShowcaseNavbar({
                   {roleLabel}
                 </div>
               </div>
-              <div className="h-11 w-11 rounded-full bg-[radial-gradient(circle_at_top,#6b7280,#111827)]" />
+              <div aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">{initials}</div>
             </button>
 
             {profileOpen ? (
@@ -204,16 +177,16 @@ export function ShowcaseNavbar({
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-full bg-[radial-gradient(circle_at_top,#6b7280,#111827)]" />
+                  <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-bold text-primary">{initials}</div>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{account.name}</div>
+                    <div className="truncate text-sm font-semibold">{accountName}</div>
                     <div
                       className={cn(
                         "truncate text-xs",
                         darkMode ? "text-slate-400" : "text-slate-500",
                       )}
                     >
-                      {account.email || "Loading account..."}
+                      {accountEmail}
                     </div>
                   </div>
                 </div>
@@ -249,7 +222,7 @@ export function ShowcaseNavbar({
                       darkMode ? "text-slate-300" : "text-slate-600",
                     )}
                   >
-                    {activeScope}
+                    {compactScopeLabel}
                   </div>
                 </div>
 
@@ -306,23 +279,11 @@ export function ShowcaseNavbar({
       </div>
 
       <div className="mt-3 space-y-3 md:hidden">
-        {commandBar ? (
+        {searchIdentity ? (
           <div className={cn(navigationDisabled && "pointer-events-none opacity-45")}>
-            <CommandSearchBar commandBar={commandBar} darkMode={darkMode} />
+            <TenantSearchBar key={`${role}:${searchIdentity.organizationId}:${searchIdentity.userId}`} role={role} {...searchIdentity} onScopeChange={onScopeChange} scopeForResult={scopeForSearchResult} />
           </div>
-        ) : (
-          <div
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-xl px-4",
-              darkMode ? "bg-slate-900 text-slate-400" : "bg-slate-100 text-slate-400",
-            )}
-          >
-            <Search className="h-4 w-4" />
-            <span className="text-sm">
-              Search users, units, audiences, sessions...
-            </span>
-          </div>
-        )}
+        ) : null}
 
         <CompactSelect
           value={activeScope}

@@ -20,6 +20,11 @@ import { HealthStatusStrip } from "./HealthStatusStrip";
 import { QuickActions } from "./QuickActions";
 import { RecentActivity } from "./RecentActivity";
 import { renderWidgetState } from "./DashboardStates";
+import { DashboardLoadingLayout } from "@/features/dashboard/components/showcase/DashboardLoadingLayout";
+import { dashboardCacheKey } from "@/features/dashboard/components/showcase/dashboard-cache";
+import { DashboardFreshness } from "@/features/dashboard/components/showcase/DashboardFreshness";
+
+const dashboardCache = new Map<string, SuperAdminDashboardResponse>();
 
 type SuperAdminDashboardProps = {
   darkMode: boolean;
@@ -41,16 +46,20 @@ function SuperAdminDashboardComponent({
 
   useEffect(() => {
     let active = true;
-    setRequestState("loading");
+    const key = dashboardCacheKey("super");
+    const cached = dashboardCache.get(key);
+    queueMicrotask(() => { if (active) { if (cached) setResponse(cached); setRequestState("loading"); } });
 
     void getSuperAdminDashboard().then((result) => {
       if (!active) return;
       if (!result.success) {
+        if (result.status === 401 || result.status === 403) { dashboardCache.delete(key); setResponse(null); }
         setRequestMessage(result.message);
         setRequestState(result.status === 401 || result.status === 403 ? "permission" : "error");
         return;
       }
 
+      dashboardCache.set(key, result.data);
       setResponse(result.data);
       setRequestMessage("");
       setRequestState("default");
@@ -70,27 +79,24 @@ function SuperAdminDashboardComponent({
       ...roleConfigs.super,
       metrics: data.metrics,
       performanceBars: data.performanceBars,
-      sessions: data.sessions,
+      sessions: data.sessions.slice(0, 5),
     } : roleConfigs.super,
     [data],
   );
 
   if (!data) {
+    if (requestState === "loading") return <DashboardLoadingLayout darkMode={darkMode} label="Loading Super Admin dashboard" />;
     return (
       <div className="space-y-6 py-4">
         {renderWidgetState({
           darkMode,
           state: requestState === "default" ? "error" : requestState,
           title:
-            requestState === "loading"
-              ? "Loading Super Admin dashboard"
-              : requestState === "permission"
+            requestState === "permission"
                 ? "Super Admin access is required"
                 : "Unable to load the dashboard",
           description:
-            requestState === "loading"
-              ? "Preparing the latest organisation metrics, sessions, and activity."
-              : requestMessage || "Try loading the dashboard again.",
+            requestMessage || "Try loading the dashboard again.",
           onRetry: retry,
         })}
       </div>
@@ -99,13 +105,15 @@ function SuperAdminDashboardComponent({
 
   return (
     <div className="space-y-6 py-4">
+      {requestState === "loading" ? <span role="status" className="sr-only">Updating dashboard</span> : null}
+      {requestState === "error" ? <p role="status" className="text-sm text-amber-700 dark:text-amber-300">Could not refresh the dashboard. Showing the last loaded data. {requestMessage}</p> : null}
+      <DashboardFreshness generatedAt={response?.generated_at} refreshing={requestState === "loading"} />
       <DashboardHeader
         darkMode={darkMode}
         greeting={data.greeting}
         organisationName={data.organisationName}
         statusMessage={data.statusMessage}
         attentionSummary={data.attentionSummary}
-        primaryActionLabel={data.primaryActionLabel}
       />
 
       <DashboardSection darkMode={darkMode}>
@@ -120,13 +128,8 @@ function SuperAdminDashboardComponent({
         darkMode={darkMode}
         title="Attention Required"
         subtitle="One place to review the issues that matter most right now."
-        action={
-          <button type="button" className="text-sm font-semibold text-primary">
-            View all
-          </button>
-        }
       >
-        <AttentionPanel darkMode={darkMode} items={data.attentionItems} />
+        <AttentionPanel darkMode={darkMode} items={data.attentionItems} role="super" />
       </DashboardSection>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_320px]">
@@ -172,7 +175,7 @@ function SuperAdminDashboardComponent({
         title="Quick Actions"
         subtitle="Fast access to the workflows you perform most often."
       >
-        <QuickActions darkMode={darkMode} actions={data.quickActions} />
+        <QuickActions darkMode={darkMode} actions={data.quickActions} role="super" />
       </DashboardSection>
     </div>
   );

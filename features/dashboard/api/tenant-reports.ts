@@ -28,6 +28,8 @@ export type TenantReport = {
 };
 
 export type GetTenantReportsParams = {
+  unit_id?: number;
+  audience_id?: number;
   generated_after?: string;
   generated_before?: string;
   generated_by?: number;
@@ -85,4 +87,29 @@ export async function createTenantReport(payload: CreateTenantReportPayload) {
 
 export async function getTenantReport(reportId: number) {
   try { const response = await fetch(apiEndpoints.tenantReportDetail(reportId), { headers: await headers(), cache: "no-store" }); const body = await read(response); const report = findReport(body); return response.ok && report ? { success: true as const, data: report } : { success: false as const, message: response.ok ? "The server returned an invalid report record." : formatApiError(body, "Unable to load this report.") }; } catch { return { success: false as const, message: "Unable to load this report." }; }
+}
+
+export async function downloadTenantReport(report: TenantReport) {
+  try {
+    if (!report.download_url) return { success: false as const, message: "This report is not available for download." };
+    const signedUrl = new URL(report.download_url, window.location.origin);
+    if (signedUrl.pathname !== `/api/reports/${report.report_id}/download/` || !signedUrl.searchParams.get("token")) {
+      return { success: false as const, message: "The report download link is invalid. Refresh the reports list and try again." };
+    }
+    // Use the same-origin API proxy so the Bearer token reaches Django without a cross-origin download navigation.
+    const url = `${apiEndpoints.tenantReportDetail(report.report_id)}download/${signedUrl.search}`;
+    const response = await fetch(url, { headers: await headers(), cache: "no-store" });
+    if (!response.ok) {
+      const body = await read(response);
+      return { success: false as const, message: formatApiError(body, `Unable to download the report (HTTP ${response.status}).`) };
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get("content-disposition");
+    const filename = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+      ? decodeURIComponent(disposition.match(/filename\*=UTF-8''([^;]+)/i)![1])
+      : disposition?.match(/filename="?([^";]+)"?/i)?.[1] ?? report.file_name ?? `report-${report.report_id}.csv`;
+    return { success: true as const, data: blob, filename: filename.replace(/[\\/]/g, "_") };
+  } catch {
+    return { success: false as const, message: "Unable to download the report right now." };
+  }
 }

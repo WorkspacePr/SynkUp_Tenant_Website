@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import Link from "next/link";
+import { dashboardDestination } from "@/features/dashboard/components/showcase/dashboard-navigation";
 import { cn } from "@/utils";
 
 import type { UnitHeaderAction } from "./types";
@@ -44,23 +44,21 @@ export function UnitAdminHeader({
 
         <div className="flex flex-wrap items-center gap-3">
           {primaryAction ? (
-            <Button className="min-h-12 rounded-full px-5 py-3 text-sm">
-              {primaryAction.label}
-            </Button>
+            <Link href={dashboardDestination(primaryAction.id, "unit") ?? "/dashboard?view=unit"} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Manage sessions</Link>
           ) : null}
           {secondaryActions.map((action) => (
-            <button
+            <Link
               key={action.id}
-              type="button"
+              href={dashboardDestination(action.id, "unit") ?? "/dashboard?view=unit"}
               className={cn(
-                "inline-flex min-h-12 items-center gap-2 rounded-full border px-4 py-3 text-sm font-semibold transition",
+                "inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition",
                 darkMode
                   ? "border-border bg-muted text-card-foreground hover:border-primary"
                   : "border-border bg-muted text-foreground hover:border-primary",
               )}
             >
-              {action.label}
-            </button>
+              {action.id === "create-audience" ? "Manage audiences" : action.id === "add-user" ? "Manage users" : action.label}
+            </Link>
           ))}
         </div>
       </div>

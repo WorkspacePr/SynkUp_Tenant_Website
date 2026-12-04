@@ -2059,9 +2059,7 @@ export function SessionCard({
           ) : null}
         </div>
 
-        <Button className="min-h-11 rounded-lg px-5 py-3 text-sm">
-          {config.sessionAction}
-        </Button>
+        <Link href={`/dashboard/sessions?view=${role}`} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">View sessions</Link>
       </div>
 
       {role === "unit" || role === "audience" ? (
@@ -2080,7 +2078,7 @@ export function SessionCard({
             )}
           >
             <span>Session Name</span>
-            <span>Audii</span>
+            <span>Audience</span>
             <span>Time</span>
             <span>
               {role === "audience" ? "Present/Total" : "Registered Users"}
@@ -2156,7 +2154,7 @@ export function SessionCard({
                 </div>
 
                 <div className="mt-4 flex items-center gap-3">
-                  <span className="font-semibold text-[#15a59d]">VIEW</span>
+                  <Link href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`} className="font-semibold text-primary">View</Link>
                   {role === "audience" && session.actionLabel ? (
                     <span
                       className={cn(
@@ -2207,7 +2205,7 @@ export function SessionCard({
                 </SessionBadge>
               </span>
               <div className="hidden items-center gap-3 md:flex">
-                <span className="font-semibold text-[#15a59d]">VIEW</span>
+                <Link href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`} className="font-semibold text-primary">View</Link>
                 {role === "audience" && session.actionLabel ? (
                   <span
                     className={cn(
@@ -2255,17 +2253,17 @@ export function SessionCard({
                 <SessionBadge tone={session.badgeTone}>
                   {session.badge}
                 </SessionBadge>
-                <button
-                  type="button"
+                <Link
+                  href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`}
                   className={cn(
-                    "rounded-xl border px-5 py-2 text-sm",
+                    "inline-flex rounded-xl border px-5 py-2 text-sm",
                     darkMode
                       ? "border-slate-700 text-slate-200"
                       : "border-slate-200 text-slate-500",
                   )}
                 >
                   View
-                </button>
+                </Link>
               </div>
             </div>
           ))}
@@ -2778,9 +2776,13 @@ export function AudienceLivePanel({
 export function AudienceLivePanelMatch({
   panel,
   darkMode,
+  sessionHref,
+  attendanceHref,
 }: {
   panel: NonNullable<RoleConfig["audienceLivePanel"]>;
   darkMode: boolean;
+  sessionHref?: string;
+  attendanceHref?: string;
 }) {
   return (
     <Card
@@ -2859,8 +2861,8 @@ export function AudienceLivePanelMatch({
         </div>
 
         <div className="flex w-full max-w-64 flex-col gap-4">
-          <button
-            type="button"
+          <Link
+            href={sessionHref ?? "/dashboard/sessions?view=audience"}
             className={cn(
               "rounded-2xl px-6 py-4 text-lg font-semibold",
               darkMode
@@ -2869,18 +2871,18 @@ export function AudienceLivePanelMatch({
             )}
           >
             {panel.primaryAction}
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
+            href={attendanceHref ?? "/dashboard/attendance?view=audience"}
             className={cn(
               "rounded-2xl border-2 px-6 py-4 text-lg font-semibold",
               darkMode
-                ? "border-[#ff8e8e] bg-[#2a1618] text-[#ff9d9d]"
-                : "border-[#ff7d7d] text-[#ff4444]",
+                ? "border-white/40 text-white"
+                : "border-slate-600 text-slate-700",
             )}
           >
             {panel.secondaryAction}
-          </button>
+          </Link>
         </div>
       </div>
     </Card>

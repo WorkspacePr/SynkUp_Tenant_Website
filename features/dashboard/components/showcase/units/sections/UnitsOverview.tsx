@@ -6,11 +6,11 @@ import { Grid2X2, List } from "lucide-react";
 import { cn } from "@/utils";
 import {
   MetricGridInternal,
+  MetricGridSkeleton,
   PaginationControl,
   PlanUsageActions,
   TableFilterBar,
   UnitsEmptyState,
-  UnitsLoadingState,
 } from "../shared";
 import type { OverviewMetric, UnitSummary } from "../types";
 import { InlineStateCard } from "./InlineStateCard";
@@ -71,7 +71,7 @@ export function UnitsOverview({
   onOpenUnit?: (unit: UnitSummary) => void;
   metrics?: OverviewMetric[];
 }) {
-  const [view, setView] = useState<"table" | "grid">("grid");
+  const [view, setView] = useState<"table" | "grid">("table");
   const [statusFilter, setStatusFilter] = useState("all");
   const [segment, setSegment] = useState("all");
 
@@ -121,15 +121,11 @@ export function UnitsOverview({
         ) : null}
       />
 
-      {!loading ? (
-        <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />
-      ) : null}
+      {loading ? <MetricGridSkeleton darkMode={darkMode} /> : <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />}
 
-      {loading ? (
-        <UnitsLoadingState darkMode={darkMode} />
-      ) : error ? (
+      {!loading && error && tableUnits.length === 0 ? (
         <InlineStateCard darkMode={darkMode} title="Unable to load units" body={error} />
-      ) : tableUnits.length === 0 ? (
+      ) : !loading && tableUnits.length === 0 && !tableError ? (
         <UnitsEmptyState
           darkMode={darkMode}
           title="No units created yet"
@@ -230,7 +226,7 @@ export function UnitsOverview({
               onSegmentChange={setSegment}
             />
 
-            {view === "grid" ? (
+            {view === "grid" && !loading ? (
               <>
                 {gridUnitsByPage.length === 0 ? (
                   <div className="px-6 py-12 text-center text-sm text-slate-500">
@@ -262,9 +258,10 @@ export function UnitsOverview({
               </>
             ) : (
               <UnitTablePanel
+                onOpenUnit={onOpenUnit}
                 darkMode={darkMode}
                 units={tableUnits}
-                tableLoading={tableLoading}
+                tableLoading={tableLoading || loading}
                 error={tableError}
                 query={query}
                 onQueryChange={onQueryChange}

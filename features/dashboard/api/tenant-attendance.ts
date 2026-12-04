@@ -35,6 +35,7 @@ export type TenantAttendanceSession = {
   updated_at: string;
   actions: {
     edit?: boolean;
+    schedule?: boolean;
     start?: boolean;
     extend?: boolean;
     adjust_late_allowance?: boolean;
@@ -110,7 +111,25 @@ type SessionListParams = {
   date_to?: string;
 };
 
-type AttendanceFilters = Pick<SessionListParams, "search" | "unit_id" | "audience_id" | "status" | "flag_state">;
+type AttendanceFilters = Pick<
+  SessionListParams,
+  "search" | "unit_id" | "audience_id" | "status" | "flag_state"
+>;
+
+const SESSION_STATUS_ALIASES: Record<string, TenantAttendanceStatus> = {
+  LIVE: "active",
+  ACTIVE: "active",
+  SCHEDULED: "scheduled",
+  DRAFT: "draft",
+  COMPLETED: "completed",
+  LOCKED: "locked",
+  ARCHIVED: "archived",
+  CANCELLED: "cancelled",
+};
+
+function normalizeSessionStatus(status: string): TenantAttendanceStatus {
+  return SESSION_STATUS_ALIASES[status.toUpperCase()] ?? "draft";
+}
 
 function buildQuery(params: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
@@ -129,12 +148,22 @@ async function authHeaders() {
 
 async function jsonRequest<T>(path: string, fallback: string) {
   try {
-    const response = await fetch(path, { headers: await authHeaders(), cache: "no-store" });
+    const response = await fetch(path, {
+      headers: await authHeaders(),
+      cache: "no-store",
+    });
     const body: unknown = await response.json().catch(() => ({}));
-    if (!response.ok) return { success: false as const, message: formatApiError(body, fallback) };
+    if (!response.ok)
+      return {
+        success: false as const,
+        message: formatApiError(body, fallback),
+      };
     const envelope = body as { data?: T };
     if (!envelope || typeof envelope !== "object" || !envelope.data) {
-      return { success: false as const, message: "The server returned an invalid attendance response." };
+      return {
+        success: false as const,
+        message: "The server returned an invalid attendance response.",
+      };
     }
     return { success: true as const, data: envelope.data };
   } catch {
@@ -158,10 +187,17 @@ async function jsonMutation<T>(
       cache: "no-store",
     });
     const body: unknown = await response.json().catch(() => ({}));
-    if (!response.ok) return { success: false as const, message: formatApiError(body, fallback) };
+    if (!response.ok)
+      return {
+        success: false as const,
+        message: formatApiError(body, fallback),
+      };
     const envelope = body as { data?: T };
     if (!envelope || typeof envelope !== "object" || !envelope.data) {
-      return { success: false as const, message: "The server returned an invalid session response." };
+      return {
+        success: false as const,
+        message: "The server returned an invalid session response.",
+      };
     }
     return { success: true as const, data: envelope.data };
   } catch {
@@ -169,41 +205,55 @@ async function jsonMutation<T>(
   }
 }
 
-export function getTenantAttendanceSessions(params: SessionListParams = {}) {
-  return jsonRequest<TenantAttendanceSessionPage>(
+export async function getTenantAttendanceSessions(
+  params: SessionListParams = {},
+) {
+  const result = await jsonRequest<
+    Omit<TenantAttendanceSessionPage, "results"> & {
+      results: Array<
+        Omit<TenantAttendanceSession, "status"> & { status: string }
+      >;
+    }
+  >(
     `${apiEndpoints.tenantAttendanceSessions}${buildQuery(params)}`,
     "Unable to load attendance sessions right now.",
   );
+  if (!result.success) return result;
+  return {
+    success: true as const,
+    data: {
+      ...result.data,
+      results: result.data.results.map((session) => ({
+        ...session,
+        status: normalizeSessionStatus(session.status),
+        actions: session.actions ?? {},
+      })),
+    } satisfies TenantAttendanceSessionPage,
+  };
 }
 
 export async function getTenantAttendanceSession(sessionId: string) {
-  const result = await jsonRequest<Omit<TenantAttendanceSession, "status" | "present" | "eligible" | "flags"> & {
-    status: string;
-    present?: number;
-    eligible?: number;
-    flags?: number;
-  }>(
+  const result = await jsonRequest<
+    Omit<
+      TenantAttendanceSession,
+      "status" | "present" | "eligible" | "flags"
+    > & {
+      status: string;
+      present?: number;
+      eligible?: number;
+      flags?: number;
+    }
+  >(
     apiEndpoints.tenantAttendanceSessionDetail(sessionId),
     "Unable to load the attendance session right now.",
   );
   if (!result.success) return result;
 
-  const statusAliases: Record<string, TenantAttendanceStatus> = {
-    LIVE: "active",
-    SCHEDULED: "scheduled",
-    DRAFT: "draft",
-    COMPLETED: "completed",
-    LOCKED: "locked",
-    ARCHIVED: "archived",
-    CANCELLED: "cancelled",
-  };
-  const normalizedStatus = statusAliases[result.data.status.toUpperCase()];
-
   return {
     success: true as const,
     data: {
       ...result.data,
-      status: normalizedStatus ?? "draft",
+      status: normalizeSessionStatus(result.data.status),
       present: result.data.present ?? 0,
       eligible: result.data.eligible ?? 0,
       flags: result.data.flags ?? 0,
@@ -222,7 +272,9 @@ export type CreateTenantSessionPayload = {
   qr_refresh_interval_seconds: number;
 };
 
-export function createTenantAttendanceSession(payload: CreateTenantSessionPayload) {
+export function createTenantAttendanceSession(
+  payload: CreateTenantSessionPayload,
+) {
   return jsonMutation<TenantAttendanceSession>(
     apiEndpoints.tenantAttendanceSessions,
     "POST",
@@ -231,7 +283,20 @@ export function createTenantAttendanceSession(payload: CreateTenantSessionPayloa
   );
 }
 
-export type TenantSessionAction = "start" | "complete" | "lock" | "archive" | "cancel";
+export function updateTenantAttendanceSession(
+  sessionId: string,
+  payload: Partial<CreateTenantSessionPayload> & { version?: number },
+) {
+  return jsonMutation<TenantAttendanceSession>(
+    apiEndpoints.tenantAttendanceSessionDetail(sessionId),
+    "PATCH",
+    payload,
+    "Unable to update the session right now.",
+  );
+}
+
+export type TenantSessionAction =
+  "schedule" | "start" | "complete" | "lock" | "archive" | "cancel";
 
 export function performTenantSessionAction(
   sessionId: string,
@@ -289,17 +354,29 @@ export function getTenantSessionAttendance(
 
 export async function exportTenantSessionAttendance(sessionId: string) {
   try {
-    const response = await fetch(apiEndpoints.tenantSessionAttendanceExport(sessionId), {
-      headers: await authHeaders(),
-      cache: "no-store",
-    });
+    const response = await fetch(
+      apiEndpoints.tenantSessionAttendanceExport(sessionId),
+      {
+        headers: await authHeaders(),
+        cache: "no-store",
+      },
+    );
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => ({}));
-      return { success: false as const, message: formatApiError(body, "Unable to export session attendance.") };
+      return {
+        success: false as const,
+        message: formatApiError(body, "Unable to export session attendance."),
+      };
     }
-    const filename = response.headers.get("content-disposition")?.match(/filename="?([^";]+)"?/i)?.[1] ?? `attendance-${sessionId}.csv`;
+    const filename =
+      response.headers
+        .get("content-disposition")
+        ?.match(/filename="?([^";]+)"?/i)?.[1] ?? `attendance-${sessionId}.csv`;
     return { success: true as const, data: await response.blob(), filename };
   } catch {
-    return { success: false as const, message: "Unable to export session attendance." };
+    return {
+      success: false as const,
+      message: "Unable to export session attendance.",
+    };
   }
 }

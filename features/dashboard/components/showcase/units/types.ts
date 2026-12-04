@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-export type UnitWorkspaceView = "overview" | "list" | "detail";
+export type UnitWorkspaceView = "overview" | "list";
 export type UnitLifecycleStatus =
   | "ACTIVE"
   | "ARCHIVED"
@@ -87,6 +87,7 @@ export type CreateUnitModalProps = {
   darkMode: boolean;
   open: boolean;
   onClose: () => void;
+  onViewUnit?: (id: number) => void;
   planLimitReached?: boolean;
   existingUnitNames?: string[];
   unitTypeOptions?: Array<{ label: string; value: string }>;
@@ -100,6 +101,7 @@ export type EditUnitModalProps = {
   darkMode: boolean;
   open: boolean;
   onClose: () => void;
+  onViewUnit?: (id: number) => void;
   unit: UnitSummary;
   existingUnitNames?: string[];
   unitTypeOptions?: Array<{ label: string; value: string }>;
@@ -132,6 +134,7 @@ export type MoveUsersModalProps = {
   darkMode: boolean;
   open: boolean;
   onClose: () => void;
+  onViewUnit?: (id: number) => void;
   unit: UnitSummary;
   availableUnits?: UnitSummary[];
 };

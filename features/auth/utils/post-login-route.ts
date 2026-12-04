@@ -59,7 +59,7 @@ export function resolvePostLoginRoute(args: {
   const params = new URLSearchParams();
 
   if (args.dashboardRole) {
-    params.set("role", args.dashboardRole);
+    params.set("view", args.dashboardRole);
   }
 
   if (args.dashboardRole === "unit" && args.unitScope?.[0]) {

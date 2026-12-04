@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Eye,
   FileDown,
   Grid2X2,
   List,
@@ -19,7 +18,9 @@ import {
 } from "lucide-react";
 
 import { DataTable } from "@/components/ui/DataTable";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
+import { TablePagination } from "@/components/ui/TablePagination";
 import { Card } from "@/components/ui/Card";
 import { getTenantUnits, type TenantUnitListItem } from "@/features/dashboard/api/tenant-units";
 import {
@@ -35,7 +36,7 @@ import {
   type TenantSessionAttendancePage,
   type TenantSessionAttendanceSummary,
 } from "@/features/dashboard/api/tenant-attendance";
-import { getOrganizationOnboardingAudiences } from "@/features/onboarding/api/tenant-onboarding";
+import { getTenantAudiences } from "@/features/dashboard/api/tenant-audiences";
 import { readTenantLoginContext } from "@/lib/auth/tenant-session";
 import { cn } from "@/utils";
 import { TableFilterBar } from "../units/shared";
@@ -45,6 +46,8 @@ import type { RoleKey } from "../types";
 type AttendanceView = "table" | "grid";
 type FlagFilter = "all" | "flagged" | "clear";
 const PAGE_SIZE = 10;
+type CachedAttendance = { sessions: TenantAttendanceSession[]; total: number; overview: TenantAttendanceOverview | null };
+const attendanceCache = new Map<string, CachedAttendance>();
 
 const statusOptions: Array<{ label: string; value: TenantAttendanceStatus }> = [
   { label: "Active", value: "active" },
@@ -98,35 +101,6 @@ function MetricCard({ label, value, tone = "default", helper }: { label: string;
   );
 }
 
-function Pagination({
-  page,
-  pageSize,
-  count,
-  hasPrevious,
-  hasNext,
-  onChange,
-}: {
-  page: number;
-  pageSize: number;
-  count: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
-  onChange: (page: number) => void;
-}) {
-  const start = count === 0 ? 0 : (page - 1) * pageSize + 1;
-  const end = Math.min(count, page * pageSize);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 text-sm dark:border-slate-800">
-      <span className="font-semibold text-slate-500 dark:text-slate-400">Showing {start}–{end} of {count} sessions</span>
-      <div className="flex items-center gap-2">
-        <button type="button" disabled={!hasPrevious} onClick={() => onChange(page - 1)} aria-label="Previous page" className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-200"><ChevronLeft className="mx-auto h-4 w-4" /></button>
-        <span className="px-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Page {page}</span>
-        <button type="button" disabled={!hasNext} onClick={() => onChange(page + 1)} aria-label="Next page" className="h-9 w-9 rounded-lg bg-slate-100 text-slate-700 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-200"><ChevronRight className="mx-auto h-4 w-4" /></button>
-      </div>
-    </div>
-  );
-}
-
 function SessionDetailDialog({
   session,
   darkMode,
@@ -148,8 +122,7 @@ function SessionDetailDialog({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    const timer = window.setTimeout(() => { setLoading(true); setError(""); }, 0);
     void Promise.all([
       getTenantSessionAttendanceSummary(session.id),
       getTenantSessionAttendance(session.id, { page, page_size: PAGE_SIZE }),
@@ -161,7 +134,7 @@ function SessionDetailDialog({
       else setError((current) => current || attendanceResult.message);
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(timer); };
   }, [session.id, page]);
 
   async function handleExport() {
@@ -233,13 +206,19 @@ function SessionDetailDialog({
 export function AttendanceWorkspace({
   darkMode,
   accessRole,
+  dashboardRole,
+  selectedUnitId,
   allowedUnitIds,
   allowedAudienceIds,
+  initialAudienceId,
 }: {
   darkMode: boolean;
   accessRole: RoleKey;
+  dashboardRole: RoleKey;
+  selectedUnitId?: number;
   allowedUnitIds: number[];
   allowedAudienceIds: number[];
+  initialAudienceId?: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -254,8 +233,6 @@ export function AttendanceWorkspace({
   const [page, setPage] = useState(1);
   const [sessions, setSessions] = useState<TenantAttendanceSession[]>([]);
   const [total, setTotal] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [hasPrevious, setHasPrevious] = useState(false);
   const [overview, setOverview] = useState<TenantAttendanceOverview | null>(null);
   const [units, setUnits] = useState<TenantUnitListItem[]>([]);
   const [audiences, setAudiences] = useState<Array<{ id: number; name: string; unitId: number }>>([]);
@@ -266,28 +243,41 @@ export function AttendanceWorkspace({
   const [exportError, setExportError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const latestRequest = useRef(0);
+  const [displayedKey, setDisplayedKey] = useState("");
+  const scopeReady = dashboardRole === "super" || (dashboardRole === "unit" ? Boolean(selectedUnitId && (accessRole === "super" || allowedUnitIds.includes(selectedUnitId))) : Boolean(initialAudienceId && (accessRole === "super" || accessRole === "unit" || allowedAudienceIds.includes(initialAudienceId))));
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  useEffect(() => { setPage(1); }, [debouncedQuery, unitId, audienceId, status, flags]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPage(1), 0);
+    return () => window.clearTimeout(timer);
+  }, [debouncedQuery, unitId, audienceId, status, flags]);
+
+  useEffect(() => {
+    if (!initialAudienceId || !allowedAudienceIds.includes(initialAudienceId)) return;
+    const timer = window.setTimeout(() => setAudienceId(String(initialAudienceId)), 0);
+    return () => window.clearTimeout(timer);
+  }, [allowedAudienceIds, initialAudienceId]);
 
   useEffect(() => {
     let active = true;
     const organizationId = readTenantLoginContext()?.organizationId;
-    if (!organizationId) return () => { active = false; };
-    void Promise.all([getTenantUnits({ page: 1 }), getOrganizationOnboardingAudiences(organizationId)]).then(([unitResult, audienceResult]) => {
+    if (!organizationId || !scopeReady) return () => { active = false; };
+    void Promise.all([dashboardRole === "super" ? getTenantUnits({ page: 1 }) : Promise.resolve(null), getTenantAudiences({ page: 1, page_size: 250, unit_id: dashboardRole === "unit" ? selectedUnitId : undefined })]).then(([unitResult, audienceResult]) => {
       if (!active) return;
       const visibleAudiences = audienceResult.success
         ? audienceResult.data.results.filter((audience) =>
-            accessRole === "super" ||
+            (dashboardRole === "unit" && audience.unit === selectedUnitId) ||
+            (dashboardRole === "audience" && audience.audience_id === initialAudienceId) ||
+            (dashboardRole === "super" && accessRole === "super") ||
             (accessRole === "unit" && allowedUnitIds.includes(audience.unit)) ||
             (accessRole === "audience" && allowedAudienceIds.includes(audience.audience_id)),
           )
         : [];
-      if (unitResult.success) {
+      if (unitResult?.success) {
         setUnits(unitResult.data.data.filter((unit) =>
           accessRole === "super" ||
           allowedUnitIds.includes(unit.unit_id) ||
@@ -301,38 +291,59 @@ export function AttendanceWorkspace({
       })));
     });
     return () => { active = false; };
-  }, [accessRole, allowedAudienceIds, allowedUnitIds]);
+  }, [accessRole, dashboardRole, selectedUnitId, initialAudienceId, scopeReady, allowedAudienceIds, allowedUnitIds]);
 
   useEffect(() => {
     let active = true;
-    if (!requestedSessionId) return () => { active = false; };
+    if (!requestedSessionId || !scopeReady) return () => { active = false; };
 
     void getTenantAttendanceSession(requestedSessionId).then((result) => {
       if (!active) return;
-      if (result.success) {
+      if (result.success && (dashboardRole === "super" || (dashboardRole === "unit" && result.data.unit.id === selectedUnitId) || (dashboardRole === "audience" && result.data.audience.id === initialAudienceId))) {
         setSelected(result.data);
         setExportError("");
       } else {
-        setExportError(result.message);
+        setExportError(result.success ? "Session unavailable in the selected scope." : result.message);
       }
     });
 
     return () => { active = false; };
-  }, [requestedSessionId]);
+  }, [requestedSessionId, scopeReady, dashboardRole, selectedUnitId, initialAudienceId]);
 
   const filters = useMemo(() => ({
     ...(debouncedQuery ? { search: debouncedQuery } : {}),
-    ...(unitId !== "all" ? { unit_id: Number(unitId) } : {}),
-    ...(audienceId !== "all" ? { audience_id: Number(audienceId) } : {}),
+    ...(dashboardRole === "unit" ? { unit_id: selectedUnitId } : dashboardRole === "super" && unitId !== "all" ? { unit_id: Number(unitId) } : {}),
+    ...(dashboardRole === "audience" ? { audience_id: initialAudienceId } : audienceId !== "all" ? { audience_id: Number(audienceId) } : {}),
     ...(status !== "all" ? { status: status as TenantAttendanceStatus } : {}),
     flag_state: flags,
-  }), [audienceId, debouncedQuery, flags, status, unitId]);
+  }), [audienceId, debouncedQuery, flags, status, unitId, dashboardRole, selectedUnitId, initialAudienceId]);
+
+  const cacheKey = JSON.stringify({
+    organizationId: readTenantLoginContext()?.organizationId,
+    userId: readTenantLoginContext()?.userId,
+    accessRole, dashboardRole, selectedUnitId, initialAudienceId,
+    allowedUnitIds, allowedAudienceIds, filters, page,
+  });
+  const currentScope = displayedKey === cacheKey;
+  const visibleSessions = currentScope ? sessions : [];
+  const visibleOverview = currentScope ? overview : null;
+  const visibleTotal = currentScope ? total : 0;
 
   const loadData = useCallback(async () => {
     const requestId = ++latestRequest.current;
-    setLoading(true);
+    const cached = scopeReady ? attendanceCache.get(cacheKey) : undefined;
+    setDisplayedKey(cacheKey);
+    if (!requestedSessionId) setSelected(null);
+    if (cached) {
+      setSessions(cached.sessions); setTotal(cached.total);
+      setOverview(cached.overview); setLoading(false);
+    } else {
+      setLoading(true);
+      setSessions([]); setTotal(0); setOverview(null);
+    }
     setRefreshing(true);
     setListError("");
+    if (!scopeReady) { setLoading(false); setRefreshing(false); return; }
     const [listResult, overviewResult] = await Promise.all([
       getTenantAttendanceSessions({ ...filters, page, page_size: PAGE_SIZE }),
       getTenantAttendanceOverview(filters),
@@ -341,38 +352,40 @@ export function AttendanceWorkspace({
     if (listResult.success) {
       setSessions(listResult.data.results);
       setTotal(listResult.data.count);
-      setHasNext(Boolean(listResult.data.next));
-      setHasPrevious(Boolean(listResult.data.previous));
     } else {
-      setSessions([]);
-      setTotal(0);
-      setHasNext(false);
-      setHasPrevious(false);
+      if (!cached) { setSessions([]); setTotal(0); }
       setListError(listResult.message);
     }
     if (overviewResult.success) {
       setOverview(overviewResult.data);
       setOverviewError("");
     } else {
-      setOverview(null);
+      if (!cached) setOverview(null);
       setOverviewError(overviewResult.message);
     }
+    if (listResult.success) attendanceCache.set(cacheKey, {
+      sessions: listResult.data.results, total: listResult.data.count,
+      overview: overviewResult.success ? overviewResult.data : cached?.overview ?? null,
+    });
     setLoading(false);
     setRefreshing(false);
-  }, [filters, page]);
+  }, [filters, page, scopeReady, cacheKey, requestedSessionId]);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadData]);
 
   const unitOptions = useMemo(() => [
-    { label: "All Units", value: "all" },
+    ...(dashboardRole === "super" ? [{ label: "All Units", value: "all" }] : []),
     ...units.map((unit) => ({ label: unit.name, value: String(unit.unit_id) })),
-  ], [units]);
+  ], [units, dashboardRole]);
   const audienceOptions = useMemo(() => [
-    { label: "All Audiences", value: "all" },
+    ...(dashboardRole !== "audience" ? [{ label: "All Audiences", value: "all" }] : []),
     ...audiences
-      .filter((audience) => unitId === "all" || audience.unitId === Number(unitId))
+      .filter((audience) => dashboardRole === "unit" ? audience.unitId === selectedUnitId : dashboardRole === "audience" ? audience.id === initialAudienceId : unitId === "all" || audience.unitId === Number(unitId))
       .map((audience) => ({ label: audience.name, value: String(audience.id) })),
-  ], [audiences, unitId]);
+  ], [audiences, unitId, dashboardRole, selectedUnitId, initialAudienceId]);
 
   function closeSessionDetails() {
     setSelected(null);
@@ -391,27 +404,27 @@ export function AttendanceWorkspace({
     <section className="pb-8">
       <UnitsPageHeader darkMode={darkMode} title="Attendance" description={accessRole === "unit" ? "Session and attendance oversight for your assigned unit" : accessRole === "audience" ? "Attendance records for your assigned audience" : "Organization-wide session and attendance oversight"} />
 
-      <div className={cn("mt-2 flex items-start gap-4 rounded-2xl border-l-4 border-green-600 px-5 py-4 text-sm", darkMode ? "bg-slate-800 text-slate-200" : "bg-[#eeeeee] text-slate-800")}>
+      <div className={cn("mt-4 flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground")}>
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
         <p>Sessions are created by <strong>Audience Admins</strong>. You can view records and export attendance results within your assigned scope.</p>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <MetricCard label="Total sessions" value={overview ? metricValue(overview.total_sessions) : "—"} />
-        <MetricCard label="Active sessions" value={overview ? metricValue(overview.active_sessions) : "—"} tone="success" />
-        <MetricCard label="Flagged records" value={overview ? metricValue(overview.flagged_attendance_records) : "—"} tone="warning" />
-        <MetricCard label="Validation mode" value={overview?.validation_mode ?? "—"} tone="success" helper={overview?.validation_description ?? (overviewError || "Loading validation policy…")} />
-        <MetricCard label="Avg. attendance rate" value={overview ? `${Math.round(overview.average_attendance_rate)}%` : "—"} tone="primary" />
+        <MetricCard label="Total sessions" value={visibleOverview ? metricValue(visibleOverview.total_sessions) : "—"} />
+        <MetricCard label="Active sessions" value={visibleOverview ? metricValue(visibleOverview.active_sessions) : "—"} tone="success" />
+        <MetricCard label="Flagged records" value={visibleOverview ? metricValue(visibleOverview.flagged_attendance_records) : "—"} tone="warning" />
+        <MetricCard label="Validation mode" value={visibleOverview?.validation_mode ?? "—"} tone="success" helper={visibleOverview?.validation_description ?? (overviewError || "Loading validation policy…")} />
+        <MetricCard label="Avg. attendance rate" value={visibleOverview ? `${Math.round(visibleOverview.average_attendance_rate)}%` : "—"} tone="primary" />
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setView("table")} aria-pressed={view === "table"} className={cn("flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold", view === "table" ? "border-primary text-primary" : "border-transparent text-slate-500 dark:text-slate-400")}><List className="h-5 w-5" /> Table</button>
-          <button type="button" onClick={() => setView("grid")} aria-pressed={view === "grid"} className={cn("flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold", view === "grid" ? "border-primary text-primary" : "border-transparent text-slate-500 dark:text-slate-400")}><Grid2X2 className="h-5 w-5" /> Grid</button>
+        <div className="flex items-center gap-1 rounded-xl border border-border bg-muted/60 p-1">
+          <button type="button" onClick={() => setView("table")} aria-pressed={view === "table"} className={cn("flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", view === "table" ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}><List className="h-4 w-4" /> Table</button>
+          <button type="button" onClick={() => setView("grid")} aria-pressed={view === "grid"} className={cn("flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", view === "grid" ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}><Grid2X2 className="h-4 w-4" /> Grid</button>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><ShieldCheck className="h-4 w-4 text-primary" /> Tenant scoped</div>
-          <button type="button" onClick={() => void loadData()} disabled={refreshing} aria-label="Refresh attendance" className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /></button>
+          <button type="button" onClick={() => void loadData()} disabled={refreshing} aria-label="Refresh attendance" className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} /></button>
         </div>
       </div>
 
@@ -422,8 +435,8 @@ export function AttendanceWorkspace({
           searchValue={query}
           onSearchChange={setQuery}
           selects={[
-            ...(accessRole !== "audience" ? [{ label: "Unit", value: unitId, onChange: (value: string) => { setUnitId(value); setAudienceId("all"); }, options: unitOptions, className: "w-full sm:w-auto sm:min-w-40" }] : []),
-            { label: "Audience", value: audienceId, onChange: setAudienceId, options: audienceOptions, className: "w-full sm:w-auto sm:min-w-44" },
+            ...(dashboardRole === "super" ? [{ label: "Unit", value: unitId, onChange: (value: string) => { setUnitId(value); setAudienceId("all"); }, options: unitOptions, className: "w-full sm:w-auto sm:min-w-40" }] : []),
+            ...(dashboardRole !== "audience" ? [{ label: "Audience", value: audienceId, onChange: setAudienceId, options: audienceOptions, className: "w-full sm:w-auto sm:min-w-44" }] : []),
             { label: "Status", value: status, onChange: setStatus, options: [{ label: "All Statuses", value: "all" }, ...statusOptions], className: "w-full sm:w-auto sm:min-w-36" },
             { label: "Flags", value: flags, onChange: (value) => setFlags(value as FlagFilter), options: [{ label: "All Flags", value: "all" }, { label: "Flagged Only", value: "flagged" }, { label: "No Flags", value: "clear" }], className: "w-full sm:w-auto sm:min-w-36" },
           ]}
@@ -433,35 +446,34 @@ export function AttendanceWorkspace({
         />
       </div>
 
-      {overviewError ? <p role="status" className="mt-3 text-xs text-amber-700 dark:text-amber-300">Attendance overview unavailable: {overviewError}</p> : null}
-      {listError ? <Card className="mt-5 flex min-h-52 flex-col items-center justify-center gap-3 p-6 text-center"><p className="max-w-xl text-sm text-rose-700 dark:text-rose-300">{listError}</p><button type="button" onClick={() => void loadData()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Try again</button></Card> : (
+      {currentScope && overviewError ? <p role="status" className="mt-3 text-xs text-amber-700 dark:text-amber-300">Attendance overview unavailable: {overviewError}</p> : null}
+      {currentScope && listError && visibleSessions.length > 0 ? <p role="status" className="mt-3 text-xs text-amber-700 dark:text-amber-300">Could not refresh attendance. Showing the last loaded results. {listError}</p> : null}
+      {!scopeReady ? <Card className="mt-5 flex min-h-52 items-center justify-center p-6 text-center text-sm text-slate-500">Select an accessible {dashboardRole === "audience" ? "audience" : "unit"} above to view attendance.</Card> : currentScope && listError && visibleSessions.length === 0 ? <Card className="mt-5 flex min-h-52 flex-col items-center justify-center gap-3 p-6 text-center"><p className="max-w-xl text-sm text-rose-700 dark:text-rose-300">{listError}</p><button type="button" onClick={() => void loadData()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Try again</button></Card> : (
         <>
           {view === "table" ? (
-            <DataTablePanel darkMode={darkMode} className="mt-7">
-              <div className="overflow-x-auto">
-                <DataTable darkMode={darkMode} className="min-w-[1040px] w-full text-left text-sm">
-                  <thead className={cn("text-xs uppercase tracking-[0.04em]", darkMode ? "bg-slate-800 text-slate-300" : "bg-[#e7eaee] text-slate-600")}><tr><th className="px-5 py-4">Session name</th><th className="px-4 py-4">Unit</th><th className="px-4 py-4">Audience</th><th className="px-4 py-4">Date/time</th><th className="px-4 py-4">Attendance</th><th className="px-4 py-4">Status</th><th className="px-4 py-4">Flags</th><th className="px-4 py-4 text-right">View</th></tr></thead>
+            <DataTablePanel darkMode={darkMode} className="mt-4">
+              <DataTable darkMode={darkMode} minWidthClassName="min-w-[1040px]">
+                  <thead><tr><th>Session name</th><th>Unit</th><th>Audience</th><th>Date/time</th><th>Attendance</th><th>Status</th><th>Flags</th><th className="text-right">Actions</th></tr></thead>
                   <tbody>
-                    {loading ? <tr><td colSpan={8} className="px-5 py-16 text-center text-slate-500"><LoaderCircle className="mx-auto h-6 w-6 animate-spin text-primary" /><span className="mt-2 block">Loading attendance sessions…</span></td></tr> : null}
-                    {!loading && sessions.map((session) => {
+                    {(loading || !currentScope) && visibleSessions.length === 0 ? <tr><td colSpan={8} className="px-5 py-16 text-center text-slate-500"><LoaderCircle className="mx-auto h-6 w-6 animate-spin text-primary" /><span className="mt-2 block">Loading attendance sessions…</span></td></tr> : null}
+                    {visibleSessions.map((session) => {
                       const scheduled = formatDateTime(session.scheduled_start_at);
                       const progress = session.eligible > 0 ? Math.min(100, Math.round(session.present / session.eligible * 100)) : 0;
-                      return <tr key={session.id} className={cn("border-t transition", darkMode ? "border-slate-800 hover:bg-slate-800/60" : "border-slate-200 hover:bg-slate-50")}>
-                        <td className="px-5 py-4 font-semibold">{session.name}</td><td className="px-4 py-4 text-xs font-bold uppercase">{session.unit.name}</td><td className="px-4 py-4 text-slate-500 dark:text-slate-400">{session.audience.name}</td><td className="px-4 py-4 text-slate-500 dark:text-slate-400">{scheduled.date}<br />{scheduled.time}</td>
-                        <td className="min-w-36 px-4 py-4"><div className="text-slate-500 dark:text-slate-400">{session.present}/{session.eligible}</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div></td>
-                        <td className="px-4 py-4"><StatusPill status={session.status} /></td><td className="px-4 py-4">{session.flags ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{session.flags} Flagged</span> : <span className="text-slate-400">—</span>}</td><td className="px-4 py-4 text-right"><button type="button" onClick={() => { setSelected(session); setExportError(""); }} aria-label={`View ${session.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><Eye className="h-4 w-4" /></button></td>
+                      return <tr key={session.id}>
+                        <td className="font-semibold">{session.name}</td><td className="text-xs font-bold uppercase">{session.unit.name}</td><td className="text-slate-500 dark:text-slate-400">{session.audience.name}</td><td className="text-slate-500 dark:text-slate-400">{scheduled.date}<br />{scheduled.time}</td>
+                        <td className="min-w-36"><div className="text-slate-500 dark:text-slate-400">{session.present}/{session.eligible}</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div></td>
+                        <td><StatusPill status={session.status} /></td><td>{session.flags ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{session.flags} Flagged</span> : <span className="text-slate-400">-</span>}</td><td className="text-right"><ActionMenu label={`Actions for ${session.name}`} items={[{ label: "View attendance", onSelect: () => { setSelected(session); setExportError(""); } }]} /></td>
                       </tr>;
                     })}
-                    {!loading && sessions.length === 0 ? <tr><td colSpan={8} className="px-5 py-16 text-center text-slate-500">No sessions match the selected filters.</td></tr> : null}
+                    {!(loading || !currentScope) && visibleSessions.length === 0 ? <tr><td colSpan={8} className="px-5 py-16 text-center text-slate-500">No sessions match the selected filters.</td></tr> : null}
                   </tbody>
                 </DataTable>
-              </div>
-              <Pagination page={page} pageSize={PAGE_SIZE} count={total} hasPrevious={hasPrevious} hasNext={hasNext} onChange={setPage} />
+              {visibleTotal > PAGE_SIZE ? <TablePagination page={page} pageSize={PAGE_SIZE} total={visibleTotal} onPageChange={setPage} /> : null}
             </DataTablePanel>
           ) : (
             <>
-              {loading ? <Card className="mt-7 flex min-h-52 items-center justify-center gap-3 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin text-primary" />Loading attendance sessions…</Card> : sessions.length === 0 ? <div className="py-20 text-center text-slate-500">No sessions match the selected filters.</div> : <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {sessions.map((session) => {
+              {(loading || !currentScope) && visibleSessions.length === 0 ? <Card className="mt-7 flex min-h-52 items-center justify-center gap-3 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin text-primary" />Loading attendance sessions…</Card> : visibleSessions.length === 0 ? <div className="py-20 text-center text-slate-500">No sessions match the selected filters.</div> : <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {visibleSessions.map((session) => {
                   const scheduled = formatDateTime(session.scheduled_start_at);
                   const progress = session.eligible > 0 ? Math.min(100, Math.round(session.present / session.eligible * 100)) : 0;
                   return <Card key={session.id} role="button" tabIndex={0} onClick={() => { setSelected(session); setExportError(""); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(session); setExportError(""); } }} className={cn("cursor-pointer rounded-2xl border p-5 transition hover:-translate-y-0.5", darkMode ? "border-slate-800 bg-slate-900" : "border-slate-100 bg-white")}>
@@ -472,7 +484,7 @@ export function AttendanceWorkspace({
                   </Card>;
                 })}
               </div>}
-              {!loading && !listError ? <DataTablePanel darkMode={darkMode} className="mt-4"><Pagination page={page} pageSize={PAGE_SIZE} count={total} hasPrevious={hasPrevious} hasNext={hasNext} onChange={setPage} /></DataTablePanel> : null}
+              {visibleSessions.length > 0 ? <DataTablePanel darkMode={darkMode} className="mt-4"><TablePagination page={page} pageSize={PAGE_SIZE} total={visibleTotal} onPageChange={setPage} /></DataTablePanel> : null}
             </>
           )}
         </>

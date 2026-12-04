@@ -1,12 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ArrowRightIcon, CheckIcon } from "@/components/ui/Icons";
 import { Stepper } from "@/components/ui/Stepper";
-import { cn, formatCurrency } from "@/utils";
+import { cn } from "@/utils";
 import type { PlanId } from "@/types/onboarding";
+import { getSubscriptionPlans, type SubscriptionPlan } from "@/features/dashboard/api/tenant-subscription";
 
-import { planDetails } from "../planDetails";
 
 export function CreationPlanStep({
   value,
@@ -19,30 +20,38 @@ export function CreationPlanStep({
   value: PlanId | "";
   onChange: (plan: PlanId) => void;
   onContinue: () => void;
-  billingCycle: "monthly" | "yearly";
-  onBillingCycleChange: (cycle: "monthly" | "yearly") => void;
+  billingCycle: "monthly" | "annual";
+  onBillingCycleChange: (cycle: "monthly" | "annual") => void;
   isContinuing?: boolean;
 }) {
+  const [catalog, setCatalog] = useState<SubscriptionPlan[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    void getSubscriptionPlans().then((result) => {
+      if (!mounted) return;
+      if (result.success) setCatalog(result.data.results);
+      else setCatalogError(result.message);
+    });
+    return () => { mounted = false; };
+  }, []);
   const plans = [
     {
       id: "basic" as const,
       name: "Basic",
       description: "Essential tools for small agile teams looking to organize.",
-      features: planDetails.basic.features,
     },
     {
       id: "pro" as const,
       name: "Pro",
       description:
         "Advanced collaboration features for scaling organizations.",
-      features: planDetails.pro.features,
       recommended: true,
     },
     {
       id: "enterprise" as const,
       name: "Enterprise",
       description: "Maximum control and security for global enterprises.",
-      features: planDetails.enterprise.features,
     },
   ];
 
@@ -62,7 +71,7 @@ export function CreationPlanStep({
       </div>
       <div className="mt-8 flex justify-center">
         <div className="inline-flex rounded-full border border-border bg-white p-1 shadow-[0_14px_34px_-26px_rgba(15,23,42,0.3)]">
-          {(["monthly", "yearly"] as const).map((cycle) => {
+          {(["monthly", "annual"] as const).map((cycle) => {
             const active = billingCycle === cycle;
             return (
               <button
@@ -76,7 +85,7 @@ export function CreationPlanStep({
                     : "text-secondary/70 hover:text-secondary",
                 )}
               >
-                {cycle}
+                {cycle === "annual" ? "Annual" : "Monthly"}
               </button>
             );
           })}
@@ -85,9 +94,8 @@ export function CreationPlanStep({
       <div className="mt-10 grid gap-6 xl:grid-cols-3">
         {plans.map((plan) => {
           const selected = value === plan.id;
-          const planPrice = planDetails[plan.id].monthlyPrice;
-          const displayPrice =
-            billingCycle === "yearly" ? planPrice * 12 : planPrice;
+          const backendPlan = catalog.find((item) => item.id.toLowerCase() === plan.id);
+          const displayPrice = backendPlan?.prices[billingCycle];
 
           return (
             <button
@@ -110,16 +118,16 @@ export function CreationPlanStep({
                 {plan.name}
               </div>
               <div className="mt-3 text-[3rem] font-bold tracking-[-0.07em] text-secondary">
-                {formatCurrency(displayPrice)}
+                {plan.id === "enterprise" ? "Contact sales" : displayPrice ? `${backendPlan?.prices.currency ?? "₦"}${displayPrice}` : "Price unavailable"}
                 <span className="ml-1 text-lg font-medium text-muted-foreground">
-                  {billingCycle === "yearly" ? "/yr" : "/mo"}
+                  {plan.id === "enterprise" ? "" : billingCycle === "annual" ? "/yr" : "/mo"}
                 </span>
               </div>
               <p className="mt-4 min-h-14 text-sm leading-6 text-muted-foreground">
                 {plan.description}
               </p>
               <div className="mt-6 space-y-3">
-                {plan.features.map((feature) => (
+                {(backendPlan ? [`${backendPlan.limits.users ?? "Unlimited"} users`, `${backendPlan.limits.units ?? "Unlimited"} units`, ...Object.entries(backendPlan.entitlements ?? {}).filter(([, enabled]) => enabled).map(([key]) => key.replaceAll("_", " "))] : ["Plan details are loading"]).map((feature) => (
                   <div
                     key={feature}
                     className="flex items-start gap-3 text-sm text-secondary/85"
@@ -155,13 +163,13 @@ export function CreationPlanStep({
           className="min-w-[18rem] gap-3"
           onClick={onContinue}
           loading={isContinuing}
+          disabled={!value || isContinuing}
         >
           Review & Create Organisation
           <ArrowRightIcon className="h-4 w-4" />
         </Button>
-        <p className="text-sm text-muted-foreground">
-          By continuing, you agree to our platform architecture standards.
-        </p>
+        <p className="text-sm text-muted-foreground">Your workspace starts on a trial. Choosing a plan here does not charge you. You can start a paid plan from Subscription after setup.</p>
+        {catalogError ? <p role="alert" className="text-sm text-rose-600">Plan prices are unavailable: {catalogError}</p> : null}
       </div>
     </>
   );

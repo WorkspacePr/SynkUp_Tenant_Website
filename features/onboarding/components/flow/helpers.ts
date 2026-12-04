@@ -96,6 +96,25 @@ export function mapCompletedTasks(status: OrganizationOnboardingStatus) {
   return [...completed];
 }
 
+export function isWorkspaceChecklistComplete(
+  status: OrganizationOnboardingStatus,
+) {
+  const normalizedStatus = status.status.trim().toLowerCase();
+  const normalizedStep = status.current_step.trim().toLowerCase();
+  if (
+    normalizedStatus.includes("complete") ||
+    normalizedStatus.includes("launch") ||
+    normalizedStep.includes("complete")
+  ) {
+    return true;
+  }
+
+  const completedTasks = new Set(mapCompletedTasks(status));
+  return (["profile", "unit", "invite", "audience"] as const).every((task) =>
+    completedTasks.has(task),
+  );
+}
+
 export function resolveSelectValue(
   options: SelectOption[],
   incomingValue: string | null | undefined,

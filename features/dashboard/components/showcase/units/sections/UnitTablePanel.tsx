@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
-import { Eye } from "lucide-react";
 
 import { DataTable } from "@/components/ui/DataTable";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
-import { cn } from "@/utils";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import {
   AvatarSeed,
   PaginationControl,
@@ -39,6 +37,7 @@ export function UnitTablePanel({
   onStatusFilterChange,
   segment = "all",
   onSegmentChange,
+  onOpenUnit,
 }: {
   darkMode: boolean;
   units?: UnitSummary[];
@@ -61,6 +60,7 @@ export function UnitTablePanel({
   onStatusFilterChange?: (value: string) => void;
   segment?: string;
   onSegmentChange?: (value: string) => void;
+  onOpenUnit?: (unit: UnitSummary) => void;
 }) {
   const filteredUnits = useMemo(() => {
     return units.filter((unit) => {
@@ -90,9 +90,8 @@ export function UnitTablePanel({
   ];
 
   return (
-    <DataTablePanel darkMode={darkMode} className="mt-3">
+    <>
       {showControls ? (
-        <div className={cn("border-b px-4", darkMode ? "border-slate-800" : "border-slate-200")}>
         <TableFilterBar
           darkMode={darkMode}
           searchPlaceholder="Search unit or admin"
@@ -132,16 +131,17 @@ export function UnitTablePanel({
             onSegmentChange ? onSegmentChange(value) : undefined
           }
         />
-        </div>
       ) : null}
-
-      {tableLoading ? (
+    <DataTablePanel darkMode={darkMode} className="mt-4">
+      {error && units.length > 0 ? <p role="status" className="border-b border-border px-5 py-2 text-xs text-amber-700 dark:text-amber-300">Could not refresh units. Showing the last loaded results. {error}</p> : null}
+      {tableLoading && units.length > 0 ? <span role="status" className="sr-only">Updating units</span> : null}
+      {tableLoading && units.length === 0 ? (
           <UnitsTableSkeleton darkMode={darkMode} rows={5} columns={7} />
         ) : (
           <DataTable darkMode={darkMode} minWidthClassName="min-w-full">
-            <thead><tr><th>Unit</th><th>Unit Admin</th><th>Total Audiences</th><th>Total Users</th><th>Active Sessions</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Unit</th><th>Unit Admin</th><th>Total Audiences</th><th>Total Users</th><th>Active Sessions</th><th>Status</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
-              {error ? (
+              {error && units.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#dc2626]">
                     {error}
@@ -155,35 +155,22 @@ export function UnitTablePanel({
                 </tr>
               ) : (
                 filteredUnits.map((unit) => (
-                  <tr
-                    key={unit.id}
-                    className={cn(
-                      "border-t",
-                      darkMode ? "border-slate-800" : "border-slate-200",
-                    )}
-                  >
-                    <td className="px-4 py-5">{toTitleCase(unit.name)}</td>
-                    <td className="px-4 py-5">
+                  <tr key={unit.id} className="cursor-pointer" tabIndex={0} role="link" aria-label={`View ${unit.name}`} onClick={() => onOpenUnit?.(unit)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpenUnit?.(unit); } }}>
+                    <td className="font-semibold">{toTitleCase(unit.name)}</td>
+                    <td>
                       <div className="flex items-center gap-2">
                         <AvatarSeed seed={unit.name} />
                         <span>{unit.admins[0]}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-5 text-slate-500">{unit.audiences}</td>
-                    <td className="px-4 py-5 text-slate-500">{unit.totalUsers}</td>
-                    <td className="px-4 py-5 text-slate-500">{unit.sessions}</td>
-                    <td className="px-4 py-5">
+                    <td className="text-muted-foreground">{unit.audiences}</td>
+                    <td className="text-muted-foreground">{unit.totalUsers}</td>
+                    <td className="text-muted-foreground">{unit.sessions}</td>
+                    <td>
                       <UnitStatusPill status={unit.lifecycleStatus} />
                     </td>
-                    <td className="px-4 py-5">
-                      <Link
-                        href={`/dashboard/units/${unit.id}`}
-                        aria-label={`View ${unit.name}`}
-                        title={`View ${unit.name}`}
-                        className="inline-flex rounded-lg p-2 text-[#16a394] transition hover:bg-[#e7f8f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Link>
+                    <td className="text-right" onClick={(event) => event.stopPropagation()}>
+                      <ActionMenu label={`Actions for ${unit.name}`} items={[{ label: "View unit", onSelect: () => onOpenUnit?.(unit) }]} />
                     </td>
                   </tr>
                 ))
@@ -204,5 +191,6 @@ export function UnitTablePanel({
         onPageChange={onPageChange}
       />
     </DataTablePanel>
+    </>
   );
 }

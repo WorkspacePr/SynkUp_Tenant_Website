@@ -185,51 +185,23 @@ function normalizeNumberArray(values: unknown): number[] {
 }
 
 function resolveDashboardRole(payload: TenantLoginResponse) {
-  const membershipType = payload.membership?.membership_type?.trim().toLowerCase();
-  const roles = Array.isArray(payload.access?.roles)
-    ? payload.access.roles
-        .filter((role): role is string => typeof role === "string")
-        .map((role) => role.trim().toLowerCase())
-    : [];
+  const roles = [
+    payload.membership?.membership_type,
+    ...(Array.isArray(payload.access?.roles) ? payload.access.roles : []),
+  ].filter((role): role is string => typeof role === "string")
+    .map((role) => role.trim().toLowerCase().replace(/[ -]+/g, "_"));
 
-  if (
-    payload.membership?.is_primary_admin ||
-    payload.access?.has_org_wide_role ||
-    membershipType?.includes("super") ||
-    roles.some((role) => role.includes("super"))
-  ) {
+  if (payload.membership?.is_primary_admin === true || roles.includes("super_admin")) {
     return "super" as const;
   }
-
-  if (
-    membershipType?.includes("unit") ||
-    roles.some((role) => role.includes("unit"))
-  ) {
-    return "unit" as const;
-  }
-
-  if (
-    membershipType?.includes("audience") ||
-    roles.some((role) => role.includes("audience"))
-  ) {
-    return "audience" as const;
-  }
-
-  const unitScope = normalizeNumberArray(payload.access?.unit_scope);
-  if (unitScope.length > 0) {
-    return "unit" as const;
-  }
-
-  const audienceScope = normalizeNumberArray(payload.access?.audience_scope);
-  if (audienceScope.length > 0) {
-    return "audience" as const;
-  }
-
+  if (roles.includes("unit_admin")) return "unit" as const;
+  if (roles.includes("audience_admin")) return "audience" as const;
   return null;
 }
 
 function extractLoginRoutingContext(payload: TenantLoginResponse) {
   return {
+    hasRoleDetails: Boolean(payload.membership?.membership_type || payload.membership?.is_primary_admin || Array.isArray(payload.access?.roles)),
     dashboardRole: resolveDashboardRole(payload),
     unitScope: normalizeNumberArray(payload.access?.unit_scope),
     audienceScope: normalizeNumberArray(payload.access?.audience_scope),
@@ -252,6 +224,10 @@ function extractLoginRoutingContext(payload: TenantLoginResponse) {
 
 function extractFirstName(user: TenantLoginUser | undefined) {
   return user?.first_name?.trim() || null;
+}
+
+function extractProfileName(user: TenantLoginUser | undefined) {
+  return [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim() || null;
 }
 
 export async function findTenantOrganization(subdomain: string) {
@@ -353,6 +329,7 @@ export async function loginTenant(payload: {
       userId:
         typeof body.user?.user_id === "number" ? body.user.user_id : null,
       firstName: extractFirstName(body.user),
+      profileName: extractProfileName(body.user),
       email: body.user?.email ?? payload.email,
       ...extractLoginRoutingContext(body),
       redirectTarget:
@@ -404,6 +381,7 @@ export async function verifyTenantLoginOtp(payload: {
       userId:
         typeof body.user?.user_id === "number" ? body.user.user_id : null,
       firstName: extractFirstName(body.user),
+      profileName: extractProfileName(body.user),
       ...extractLoginRoutingContext(body),
       redirectTarget:
         typeof body.redirect_target === "string" ? body.redirect_target : null,

@@ -10,17 +10,15 @@ type DataTablePanelProps = HTMLAttributes<HTMLDivElement> & {
 export function DataTablePanel({
   children,
   className,
-  darkMode,
+  darkMode: _darkMode,
   ...props
 }: DataTablePanelProps) {
+  void _darkMode;
   return (
     <div
       {...props}
       className={cn(
-        "overflow-hidden rounded-2xl border",
-        darkMode
-          ? "border-slate-800 bg-slate-900 text-slate-100"
-          : "border-slate-200 bg-white text-slate-900",
+        "overflow-hidden rounded-2xl border border-border bg-card text-card-foreground",
         className,
       )}
     >

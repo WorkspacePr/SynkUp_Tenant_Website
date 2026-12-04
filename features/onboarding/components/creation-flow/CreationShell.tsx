@@ -63,10 +63,8 @@ function CreationPanel({
       >
         {children}
       </div>
-      <footer className="flex flex-wrap gap-4 pt-6 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-secondary/70">
-        <span>&copy; 2024 Architect Logic</span>
-        <span>Privacy</span>
-        <span>Terms</span>
+      <footer className="flex flex-wrap gap-4 pt-6 text-xs text-muted-foreground">
+        <span>&copy; {new Date().getFullYear()} SynkUp</span>
       </footer>
     </div>
   );
@@ -133,18 +131,18 @@ export function CreationShell({
     admin: {
       title: "Define Your Super Admin",
       description:
-        "The Super Admin is the ultimate authority within your SynkUp environment. This role maintains exclusive access to sensitive system configurations, security protocols, and audit logs.",
+        "Create the account that will manage your organisation and complete workspace setup.",
       cards: [
         {
-          title: "Unrestricted Authority",
+          title: "Organisation access",
           description:
-            "Manage global settings, SSO configurations, and organizational billing without restriction.",
+            "Manage units, audiences, administrators, and workspace settings.",
           icon: "shield" as const,
         },
         {
-          title: "Audit Log Custodian",
+          title: "Account security",
           description:
-            "The only role with the capability to export and view full system-wide security logs.",
+            "Verify your email address before you finish creating the workspace.",
           icon: "audit" as const,
         },
       ],
@@ -153,18 +151,18 @@ export function CreationShell({
     verify: {
       title: "Verify Your Identity",
       description:
-        "To maintain a 'Logical Architect' standard of data integrity, we require a multi-factor authentication for administrative access. This ensures that your organization's hierarchy and sensitive configurations remain protected under top-tier encryption standards.",
+        "Enter the code sent to your email to continue creating your workspace.",
       cards: [
         {
-          title: "End-to-End Encryption",
+          title: "Confirm your email",
           description:
-            "Your verification tokens are hashed using SHA-256 protocols.",
+            "Confirm that the email address belongs to you before continuing.",
           icon: "shield" as const,
         },
         {
-          title: "Audit Logging",
+          title: "Need another code?",
           description:
-            "Every admin verification is logged in the immutable security ledger.",
+            "You can request a new verification code if the first one expires.",
           icon: "clock" as const,
         },
       ],

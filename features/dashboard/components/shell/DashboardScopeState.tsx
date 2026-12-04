@@ -13,12 +13,12 @@ export function DashboardScopeState({
   onRetry,
 }: {
   darkMode: boolean;
-  state: "loading" | "error" | "permission";
+  state: "loading" | "error" | "permission" | "unauthorized";
   scopeLabel: "unit" | "audience";
   onRetry?: () => void;
 }) {
   const loading = state === "loading";
-  const permissionDenied = state === "permission";
+  const permissionDenied = state === "permission" || state === "unauthorized";
 
   return (
     <Card
@@ -58,7 +58,7 @@ export function DashboardScopeState({
         <h1 className="mt-6 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">
           {loading
             ? `Checking your ${scopeLabel} access`
-            : permissionDenied
+            : state === "unauthorized" ? "Sign in to verify your unit" : permissionDenied
               ? `You cannot access this ${scopeLabel}`
               : `We couldn't verify your ${scopeLabel}`}
         </h1>
@@ -70,7 +70,7 @@ export function DashboardScopeState({
         >
           {loading
             ? `Please wait while we confirm the ${scopeLabel} assigned to your account.`
-            : permissionDenied
+            : state === "unauthorized" ? "Your session could not be verified. Sign in again to access your assigned unit." : permissionDenied
               ? `This ${scopeLabel} is outside the scope assigned to your account.`
             : `The ${scopeLabel} check did not complete. Retry before using this dashboard.`}
         </p>

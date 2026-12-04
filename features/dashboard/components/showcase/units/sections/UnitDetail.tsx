@@ -1,25 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import {
   Activity,
   BellRing,
   Building2,
   CalendarDays,
-  ClipboardList,
-  Eye,
-  FileSpreadsheet,
   Monitor,
-  MoreVertical,
   Pencil,
-  Trash2,
-  UserCog,
   Users,
-  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import { ActionMenu } from "@/components/ui/ActionMenu";
+import { SideDrawer } from "@/components/ui/SideDrawer";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
 import { LIFECYCLE_STATES } from "../data";
@@ -51,13 +45,6 @@ import {
   UnitAlertsDrawer,
 } from "./UnitDetailPanels";
 
-type UnitDetailAction = {
-  label: string;
-  icon: ReactNode;
-  onClick?: () => void;
-  tone?: "danger";
-};
-
 export function UnitDetail({
   darkMode,
   unit,
@@ -78,6 +65,7 @@ export function UnitDetail({
   onAssignedAdminChange,
   onArchived,
   onClose,
+  onViewUnit,
 }: {
   darkMode: boolean;
   unit: UnitSummary;
@@ -98,10 +86,10 @@ export function UnitDetail({
   onAssignedAdminChange?: () => Promise<void> | void;
   onArchived?: () => Promise<void> | void;
   onClose: () => void;
+  onViewUnit?: (id: number) => void;
 }) {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [actionMenuOpen, setActionMenuOpen] = useState(false);
   const [assignAdminOpen, setAssignAdminOpen] = useState(false);
   const [editUnitOpen, setEditUnitOpen] = useState(false);
   const [moveUsersOpen, setMoveUsersOpen] = useState(false);
@@ -110,36 +98,6 @@ export function UnitDetail({
     const target = document.getElementById(sectionId);
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-
-  const actionItems: UnitDetailAction[] = [
-    ...(isUnitRole
-      ? []
-      : [
-          {
-            label: "Edit Unit",
-            icon: <Pencil className="h-4 w-4" />,
-            onClick: () => setEditUnitOpen(true),
-          },
-          {
-            label: "Archive Unit",
-            icon: <Trash2 className="h-4 w-4" />,
-            tone: "danger" as const,
-            onClick: () => setArchiveOpen(true),
-          },
-          {
-            label: "Assign / Reassign Unit Admin",
-            icon: <UserCog className="h-4 w-4" />,
-            onClick: () => setAssignAdminOpen(true),
-          },
-        ]),
-    { label: "View Unit Audit", icon: <ClipboardList className="h-4 w-4" /> },
-    { label: "View Users in Unit", icon: <Users className="h-4 w-4" /> },
-    { label: "View Audiences", icon: <Eye className="h-4 w-4" /> },
-    {
-      label: "Generate Unit Report",
-      icon: <FileSpreadsheet className="h-4 w-4" />,
-    },
-  ];
 
   const archiveDependencies = useMemo<ArchiveDependencyItem[]>(
     () =>
@@ -296,103 +254,15 @@ export function UnitDetail({
 
   if (loading) {
     return (
-      <div
-        className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm"
-        onMouseDown={onClose}
-      >
-        <aside
-          className={cn(
-            "scrollbar-dashboard ml-auto h-full w-full max-w-[760px] overflow-y-auto border-l shadow-2xl",
-            darkMode
-              ? "border-slate-700 bg-slate-900 text-white"
-              : "border-slate-200 bg-white text-slate-950",
-          )}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <div
-            className={cn(
-              "sticky top-0 z-20 flex items-center justify-between border-b px-5 py-4 backdrop-blur-xl sm:px-6",
-              darkMode
-                ? "border-slate-800 bg-slate-900/95"
-                : "border-slate-200 bg-white/95",
-            )}
-          >
-            <div>
-              <div className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                Unit profile
-              </div>
-              <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Loading unit details...
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close unit details"
-              className={cn(
-                "inline-flex h-10 w-10 items-center justify-center rounded-xl transition",
-                darkMode
-                  ? "bg-slate-800 text-white hover:bg-slate-700"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200",
-              )}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="p-5 sm:p-6">
-            <UnitDetailSkeleton darkMode={darkMode} />
-          </div>
-        </aside>
-      </div>
+      <SideDrawer title="Unit profile" description="Loading unit details..." onClose={onClose} darkMode={darkMode} busy>
+        <div className="p-5 sm:p-6"><UnitDetailSkeleton darkMode={darkMode} /></div>
+      </SideDrawer>
     );
   }
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm"
-        onMouseDown={onClose}
-      >
-        <aside
-          className={cn(
-            "scrollbar-dashboard ml-auto h-full w-full max-w-[760px] overflow-y-auto border-l shadow-2xl",
-            darkMode
-              ? "border-slate-700 bg-slate-900 text-white"
-              : "border-slate-200 bg-white text-slate-950",
-          )}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <div
-            className={cn(
-              "sticky top-0 z-30 flex items-center justify-between border-b px-5 py-4 backdrop-blur-xl sm:px-6",
-              darkMode
-                ? "border-slate-800 bg-slate-900/95"
-                : "border-slate-200 bg-white/95",
-            )}
-          >
-            <div>
-              <div className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                Unit profile
-              </div>
-              <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Details, people, audiences, and unit health
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close unit details"
-              className={cn(
-                "inline-flex h-10 w-10 items-center justify-center rounded-xl transition",
-                darkMode
-                  ? "bg-slate-800 text-white hover:bg-slate-700"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200",
-              )}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
+      <SideDrawer title="Unit profile" description="Details, people, audiences, and unit health" onClose={onClose} darkMode={darkMode}>
           <div className="px-5 pb-8 pt-5 sm:px-6">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.08em]">
@@ -419,52 +289,13 @@ export function UnitDetail({
               </Button>
             ) : null}
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setActionMenuOpen((current) => !current)}
-                className={cn(
-                  "inline-flex h-11 w-11 items-center justify-center rounded-xl border",
-                  darkMode
-                    ? "border-slate-700 bg-slate-900 text-slate-200"
-                    : "border-slate-200 bg-white text-slate-700",
-                )}
-              >
-                <MoreVertical className="h-4 w-4" />
-              </button>
-              {actionMenuOpen ? (
-                <div
-                  className={cn(
-                    "absolute right-0 top-[calc(100%+0.5rem)] z-20 min-w-65 rounded-2xl border p-2 shadow-[0_24px_48px_-28px_rgba(15,23,42,0.42)]",
-                    darkMode
-                      ? "border-slate-700 bg-slate-900"
-                      : "border-slate-200 bg-white",
-                  )}
-                >
-                  {actionItems.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => {
-                        setActionMenuOpen(false);
-                        item.onClick?.();
-                      }}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition",
-                        item.tone === "danger"
-                          ? "text-[#dc2626] hover:bg-[#fff1f1]"
-                          : darkMode
-                            ? "text-slate-200 hover:bg-slate-800"
-                            : "text-slate-700 hover:bg-slate-50",
-                      )}
-                    >
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <ActionMenu label={`Actions for ${unit.name}`} items={[
+              { label: "View audiences", onSelect: () => scrollToSection("unit-audiences-section") },
+              ...(!isUnitRole ? [
+                { label: "Assign or reassign admin", onSelect: () => setAssignAdminOpen(true) },
+                { label: "Archive unit", destructive: true, onSelect: () => setArchiveOpen(true) },
+              ] : []),
+            ]} />
           </div>
         </div>
 
@@ -611,8 +442,7 @@ export function UnitDetail({
           onAudienceSegmentChange={setAudienceSegment}
         />
           </div>
-        </aside>
-      </div>
+      </SideDrawer>
 
       <UnitAlertsDrawer
         darkMode={darkMode}
@@ -631,6 +461,7 @@ export function UnitDetail({
         onArchived={onArchived}
       />
       <EditUnitModal
+        onViewUnit={onViewUnit}
         key={`${unit.id}-${editUnitOpen ? "open" : "closed"}`}
         darkMode={darkMode}
         open={editUnitOpen}
@@ -654,6 +485,7 @@ export function UnitDetail({
         onAssigned={onAssignedAdminChange}
       />
       <MoveUsersModal
+        onViewUnit={onViewUnit}
         darkMode={darkMode}
         open={moveUsersOpen}
         onClose={() => setMoveUsersOpen(false)}

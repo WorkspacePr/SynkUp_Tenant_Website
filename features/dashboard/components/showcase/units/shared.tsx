@@ -1,6 +1,8 @@
 "use client";
 
 import { DataTable } from "@/components/ui/DataTable";
+import { SearchField } from "@/components/ui/SearchField";
+import { Select } from "@/components/ui/Select";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -11,14 +13,12 @@ import {
   ChevronRight,
   LoaderCircle,
   PlusCircle,
-  Search,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
 import { formatDisplayLabel } from "@/lib/formatters";
-import { CompactSelect } from "../cards/ShowcaseParts";
 import {
   OVERVIEW_METRICS,
   PLAN_LABEL,
@@ -242,16 +242,11 @@ export function UnitsTableSkeleton({
 }) {
   return (
     <div className="overflow-x-auto">
-      <DataTable darkMode={darkMode} className="min-w-full text-left text-sm">
-        <thead
-          className={cn(
-            "text-[11px] font-bold uppercase tracking-[0.08em]",
-            darkMode ? "bg-slate-800 text-slate-300" : "bg-[#eef2f6] text-slate-500",
-          )}
-        >
+      <DataTable darkMode={darkMode} minWidthClassName="min-w-full" aria-busy="true">
+        <thead>
           <tr>
             {Array.from({ length: columns }).map((_, index) => (
-              <th key={index} className="px-4 py-3">
+              <th key={index}>
                 <SkeletonBlock className="h-3 w-20" />
               </th>
             ))}
@@ -261,10 +256,9 @@ export function UnitsTableSkeleton({
           {Array.from({ length: rows }).map((_, rowIndex) => (
             <tr
               key={rowIndex}
-              className={cn("border-t", darkMode ? "border-slate-800" : "border-slate-200")}
             >
               {Array.from({ length: columns }).map((__, columnIndex) => (
-                <td key={columnIndex} className="px-4 py-5">
+                <td key={columnIndex}>
                   <SkeletonBlock className={cn("h-4", columnIndex === 0 ? "w-28" : "w-20")} />
                 </td>
               ))}
@@ -458,41 +452,18 @@ export function TableFilterBar({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 px-0 py-3">
-      <label
-        className={cn(
-          "flex min-h-11 min-w-[260px] flex-1 items-center gap-2 rounded-xl border px-4 text-sm",
-          darkMode
-            ? "border-slate-700 bg-slate-900 text-slate-300"
-            : "border-[#dbe2ea] bg-[#eef1f5] text-slate-500",
-        )}
-      >
-        <Search className="h-4 w-4 shrink-0" />
-        <input
-          value={searchValue}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={searchPlaceholder}
-          className={cn(
-            "w-full bg-transparent outline-none placeholder:text-inherit",
-            darkMode ? "text-white" : "text-slate-700",
-          )}
-        />
-      </label>
+      <SearchField value={searchValue} onChange={onSearchChange} placeholder={searchPlaceholder} className="min-w-[260px] flex-1" />
 
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {selects.map((select) => (
-          <CompactSelect
+          <Select
             key={select.label}
             value={select.value}
             options={select.options}
             onChange={select.onChange}
             className={cn("w-auto", select.className)}
-            buttonClassName={cn(
-              "min-h-11 rounded-xl border px-4 text-sm font-medium shadow-none",
-              darkMode
-                ? "border-slate-700 bg-slate-900 text-slate-200"
-                : "border-[#dbe2ea] bg-[#eef1f5] text-slate-700",
-            )}
-            darkMode={darkMode}
+            variant="dashboard"
+            aria-label={select.label}
           />
         ))}
 
@@ -640,73 +611,18 @@ export function PaginationControl({
   hasPreviousPage?: boolean;
   hasNextPage?: boolean;
 }) {
+  void darkMode;
+  const hasMultiplePages = hasPreviousPage || hasNextPage || items.filter((item) => item !== "...").length > 1;
+  const control = "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs",
-        darkMode ? "border-slate-800 text-slate-400" : "border-slate-200 text-slate-500",
-      )}
-    >
-      <span>{summary}</span>
-      <div
-        className={cn(
-          "inline-flex items-center gap-1 rounded-[14px] border px-2 py-1.5",
-          darkMode ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white",
-        )}
-      >
-        <button
-          type="button"
-          aria-label="Previous page"
-          disabled={!hasPreviousPage}
-          onClick={onPreviousPage}
-          className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-[10px] border transition disabled:pointer-events-none disabled:opacity-40",
-            darkMode
-              ? "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
-              : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
-          )}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </button>
-        {items.map((item, index) =>
-          item === "..." ? (
-            <span key={`ellipsis-${index}`} className="px-2 text-sm font-semibold">
-              ...
-            </span>
-          ) : (
-            <button
-              key={item}
-              type="button"
-              onClick={() => onPageChange?.(item)}
-              className={cn(
-                "inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] px-2 text-sm font-semibold transition",
-                item === activePage
-                  ? "bg-primary text-primary-foreground"
-                  : darkMode
-                    ? "text-slate-300 hover:bg-slate-800"
-                    : "text-slate-600 hover:bg-slate-100",
-              )}
-            >
-              {item}
-            </button>
-          ),
-        )}
-        <button
-          type="button"
-          aria-label="Next page"
-          disabled={!hasNextPage}
-          onClick={onNextPage}
-          className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-[10px] border transition disabled:pointer-events-none disabled:opacity-40",
-            darkMode
-              ? "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
-              : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
-          )}
-        >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
+    <nav aria-label="Table pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-sm">
+      <span className="text-muted-foreground">{summary}</span>
+      {hasMultiplePages ? <div className="flex items-center gap-2">
+        <button type="button" aria-label="Previous page" disabled={!hasPreviousPage} onClick={onPreviousPage} className={control}><ChevronLeft className="h-4 w-4" /></button>
+        {items.map((item, index) => item === "..." ? <span key={`ellipsis-${index}`} className="px-1 text-muted-foreground">…</span> : <button key={item} type="button" aria-label={`Page ${item}`} aria-current={item === activePage ? "page" : undefined} onClick={() => onPageChange?.(item)} className={cn("min-w-9 rounded-lg px-2 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", item === activePage ? "bg-muted text-primary" : "text-foreground hover:bg-muted")}>{item}</button>)}
+        <button type="button" aria-label="Next page" disabled={!hasNextPage} onClick={onNextPage} className={control}><ChevronRight className="h-4 w-4" /></button>
+      </div> : null}
+    </nav>
   );
 }
 

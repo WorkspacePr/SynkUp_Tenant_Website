@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
@@ -8,7 +9,6 @@ import {
   Check,
   CloudUpload,
   Download,
-  Eye,
   FileText,
   Grid2X2,
   List,
@@ -29,14 +29,17 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
+import { ActionMenu } from "@/components/ui/ActionMenu";
+import { TablePagination } from "@/components/ui/TablePagination";
 import {
   DashboardToast,
   type DashboardToastTone,
 } from "@/components/ui/DashboardToast";
 import { getTenantUnits } from "@/features/dashboard/api/tenant-units";
+import { getUnitAdminDashboard } from "@/features/dashboard/api/unit-admin-dashboard";
+import { addTenantAudienceMembers } from "@/features/dashboard/api/tenant-audiences";
 import {
   activateTenantUser,
-  bulkAssignTenantUsersAudience,
   bulkDeactivateTenantUsers,
   bulkExportTenantUsers,
   bulkResendTenantUserInvitations,
@@ -80,6 +83,7 @@ import {
   formatNumber,
 } from "@/lib/formatters";
 import { cn } from "@/utils";
+import type { RoleKey } from "../types";
 import { CompactSelect } from "../cards/ShowcaseParts";
 import {
   AvatarSeed,
@@ -139,6 +143,8 @@ type ToastNotice = {
 
 const modalButtonClassName =
   "min-h-11 w-full rounded-xl px-5 py-3 text-sm sm:w-auto sm:min-w-28";
+const usersListCache = new Map<string, { users: UserRecord[]; total: number }>();
+const usersOverviewCache = new Map<string, TenantUsersOverviewResponse>();
 
 function isAdministrativeRole(role: string) {
   const normalizedRole = role.trim().toLowerCase();
@@ -151,6 +157,16 @@ function displayUserIdentity(user: UserRecord) {
   return user.email || user.matricOrStaffId || "—";
 }
 
+function UserIdentity({ user }: { user: UserRecord }) {
+  return (
+    <div className="space-y-1 break-words text-sm">
+      <div>{user.email || "No email provided"}</div>
+      <div className="text-xs text-muted-foreground">
+        Matric / Staff ID: {user.matricOrStaffId || "Not provided"}
+      </div>
+    </div>
+  );
+}
 function displayUserRole(role: TenantUserRole) {
   return formatDisplayLabel(role);
 }
@@ -251,12 +267,13 @@ function StatusPill({ status }: { status: TenantUserStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-3 py-1 text-[10px] font-bold",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide",
         status === "active"
           ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
           : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
       )}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {status.toUpperCase()}
     </span>
   );
@@ -277,7 +294,7 @@ function AccessStatusPill({ status }: { status: TenantUserAccessStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-3 py-1 text-[10px] font-bold",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide",
         status === "active"
           ? "bg-teal-50 text-primary dark:bg-primary/15 dark:text-teal-300"
           : status === "no_email" || status === "disabled"
@@ -287,6 +304,7 @@ function AccessStatusPill({ status }: { status: TenantUserAccessStatus }) {
               : "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
       )}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {displayAccessStatus(status)}
     </span>
   );
@@ -1245,12 +1263,10 @@ function prepareUserImportFile(file: File, text: string) {
 
 function ImportUsersModal({
   darkMode,
-  existingUsers,
   onClose,
   onImport,
 }: {
   darkMode: boolean;
-  existingUsers: UserRecord[];
   onClose: () => void;
   onImport: (users: UserRecord[]) => void;
 }) {
@@ -2545,8 +2561,7 @@ function UserAuditLogsModal({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    const timer = window.setTimeout(() => { setLoading(true); setError(""); }, 0);
 
     void getTenantUserAuditLogs(user.id, { page, page_size: 20 }).then(
       (result) => {
@@ -2562,6 +2577,7 @@ function UserAuditLogsModal({
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [page, user.id]);
 
@@ -2819,10 +2835,10 @@ function UserDetailDrawer({
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
             <div className={infoCard}>
               <div className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                Email / ID
+                Email and identification
               </div>
               <div className="mt-2 break-all text-lg font-medium">
-                {displayUserIdentity(user)}
+                <UserIdentity user={user} />
               </div>
             </div>
             <div className={infoCard}>
@@ -3142,9 +3158,27 @@ function UserDetailDrawer({
   );
 }
 
-export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
+export function UsersWorkspace({
+  darkMode,
+  accessRole,
+  dashboardRole,
+  selectedUnitId,
+  selectedAudienceId,
+  allowedUnitIds = [],
+  allowedAudienceIds = [],
+}: {
+  darkMode: boolean;
+  accessRole: RoleKey;
+  dashboardRole: RoleKey;
+  selectedUnitId?: number;
+  selectedAudienceId?: number | null;
+  allowedUnitIds?: number[];
+  allowedAudienceIds?: number[];
+}) {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
+  const [usersRefreshing, setUsersRefreshing] = useState(false);
+  const [usersError, setUsersError] = useState("");
   const [totalUsers, setTotalUsers] = useState(0);
   const [usersOverview, setUsersOverview] =
     useState<TenantUsersOverviewResponse | null>(null);
@@ -3163,6 +3197,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
+  const requestedUserId = useSearchParams().get("userId");
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
   const [transferringUser, setTransferringUser] = useState<UserRecord | null>(
     null,
@@ -3177,6 +3212,27 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
   const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [currentLoginContext] = useState(() => readTenantLoginContext());
+  const displayedListKey = useRef("");
+  const scopedAudienceId =
+    dashboardRole === "audience"
+      ? selectedAudienceId
+      : undefined;
+  const scopedUnitId = dashboardRole === "unit" ? selectedUnitId : undefined;
+  const scopeReady = dashboardRole === "super" || (dashboardRole === "unit" ? Boolean(scopedUnitId && (accessRole === "super" || allowedUnitIds.includes(scopedUnitId))) : Boolean(scopedAudienceId && (accessRole === "super" || allowedAudienceIds.includes(scopedAudienceId))));
+  useEffect(() => {
+    const id = Number(requestedUserId);
+    if (!scopeReady || !Number.isInteger(id) || id <= 0) return;
+    let active = true;
+    void getTenantUser(id).then((result) => {
+      if (!active || !result.success) return;
+      const user = toUserRecord(result.data);
+      if ((dashboardRole === "unit" && user.unit_id !== scopedUnitId) || (dashboardRole === "audience" && !user.audience_ids.includes(scopedAudienceId!))) return;
+      setSelectedUser(user);
+    });
+    return () => { active = false; };
+  }, [requestedUserId, scopeReady, dashboardRole, scopedUnitId, scopedAudienceId]);
+  const listKey = JSON.stringify({ organizationId: currentLoginContext?.organizationId, userId: currentLoginContext?.userId, accessRole, dashboardRole, scopedUnitId, scopedAudienceId, page, query: query.trim(), unit, audience, status, role });
+  const overviewKey = JSON.stringify({ organizationId: currentLoginContext?.organizationId, userId: currentLoginContext?.userId, accessRole, dashboardRole, scopedUnitId, scopedAudienceId, unit, audience, status, role });
 
   function showToast(
     tone: DashboardToastTone,
@@ -3189,13 +3245,22 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
   useEffect(() => {
     let active = true;
     const timeout = window.setTimeout(async () => {
-      setUsersLoading(true);
+      const cached = scopeReady ? usersListCache.get(listKey) : undefined;
+      const sameScope = displayedListKey.current === listKey;
+      displayedListKey.current = listKey;
+      setUsersError("");
+      if (cached) { setUsers(cached.users); setTotalUsers(cached.total); setUsersLoading(false); }
+      else if (!sameScope) { setUsersLoading(true); setUsers([]); setTotalUsers(0); }
+      setUsersRefreshing(true);
+      if (!scopeReady) { setUsersLoading(false); setUsersRefreshing(false); return; }
       const result = await getTenantUsers({
         page,
         page_size: pageSize,
         search: query.trim() || undefined,
-        unit_id: unit === "all" ? undefined : Number(unit),
-        audience_id: audience === "all" ? undefined : Number(audience),
+        unit_id: scopedUnitId ?? (dashboardRole === "super" && unit !== "all" ? Number(unit) : undefined),
+        audience_id:
+          scopedAudienceId ??
+          (dashboardRole === "super" && audience !== "all" ? Number(audience) : undefined),
         status: status === "all" ? undefined : (status as TenantUserStatus),
         role: role === "all" ? undefined : (role as TenantUserRole),
         ordering: "-date_added",
@@ -3203,63 +3268,78 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
 
       if (!active) return;
       setUsersLoading(false);
+      setUsersRefreshing(false);
       if (!result.success) {
-        setUsers([]);
-        setTotalUsers(0);
-        showToast("error", "Unable to load users", result.message);
+        if (!cached) { setUsers([]); setTotalUsers(0); }
+        setUsersError(result.message);
         return;
       }
 
-      setUsers(result.data.results.map(toUserRecord));
+      const visibleUsers = result.data.results.filter((user) => dashboardRole === "unit" ? user.unit?.id === scopedUnitId : dashboardRole === "audience" ? user.audiences.some((item) => item.id === scopedAudienceId) : true).map((user) => {
+        const record = toUserRecord(user);
+        return dashboardRole === "audience" ? { ...record, audience_ids: record.audience_ids.filter((id) => id === scopedAudienceId), audiences: user.audiences.filter((item) => item.id === scopedAudienceId).map((item) => item.name) } : record;
+      });
+      setUsers(visibleUsers);
       setTotalUsers(result.data.count);
-    }, 300);
+      usersListCache.set(listKey, { users: visibleUsers, total: result.data.count });
+    }, 0);
 
     return () => {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [audience, page, query, role, status, unit]);
+  }, [audience, page, query, role, scopedAudienceId, scopedUnitId, scopeReady, dashboardRole, status, unit, listKey]);
 
   useEffect(() => {
     let active = true;
-    void getTenantUsersOverview({
-      audience_id: audience === "all" ? undefined : Number(audience),
-      unit_id: unit === "all" ? undefined : Number(unit),
+    const timeout = window.setTimeout(async () => {
+      const cached = scopeReady ? usersOverviewCache.get(overviewKey) : undefined;
+      setUsersOverview(cached ?? null);
+      if (!scopeReady) return;
+      const result = await getTenantUsersOverview({
+      audience_id:
+        scopedAudienceId ??
+        (dashboardRole === "super" && audience !== "all" ? Number(audience) : undefined),
+      unit_id: scopedUnitId ?? (dashboardRole === "super" && unit !== "all" ? Number(unit) : undefined),
       role: role === "all" ? undefined : (role as TenantUserRole),
       status: status === "all" ? undefined : (status as TenantUserStatus),
-    }).then((result) => {
+      });
       if (!active) return;
       if (result.success) {
         setUsersOverview(result.data);
+        usersOverviewCache.set(overviewKey, result.data);
       } else {
-        setUsersOverview(null);
-        showToast("error", "Unable to load users overview", result.message);
+        if (!cached) setUsersOverview(null);
       }
-    });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timeout);
     };
-  }, [audience, role, status, unit]);
+  }, [audience, role, scopedAudienceId, scopedUnitId, scopeReady, dashboardRole, status, unit, overviewKey]);
 
   useEffect(() => {
     let active = true;
-
-    void getTenantUnits({ page: 1 }).then((result) => {
-      if (!active || !result.success) return;
-      setAvailableUnits(
-        result.data.data.map((item) => ({ id: item.unit_id, name: item.name })),
-      );
-    });
+    if (accessRole === "super") {
+      void getTenantUnits({ page: 1 }).then((result) => {
+        if (active && result.success) setAvailableUnits(result.data.data.map((item) => ({ id: item.unit_id, name: item.name })));
+      });
+    } else if (accessRole === "unit") {
+      void getUnitAdminDashboard().then((result) => {
+        if (active && result.success) setAvailableUnits(result.data.scope.accessible_units);
+      });
+    }
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [accessRole]);
 
+  const selectedUserId = selectedUser?.id;
   useEffect(() => {
-    if (!selectedUser) return;
+    if (!selectedUserId) return;
     let active = true;
-    const userId = selectedUser.id;
+    const userId = selectedUserId;
 
     void Promise.all([
       getTenantUser(userId),
@@ -3274,6 +3354,15 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
       const detailedUser = invitationResult.success
         ? applyInvitationStatus(toUserRecord(result.data), invitationResult.data)
         : toUserRecord(result.data);
+      if (!scopeReady || (dashboardRole === "unit" && detailedUser.unit_id !== scopedUnitId) || (dashboardRole === "audience" && !detailedUser.audience_ids.includes(scopedAudienceId!))) {
+        setSelectedUser(null);
+        showToast("error", "Access unavailable", "This user is outside the selected scope.");
+        return;
+      }
+      if (dashboardRole === "audience") {
+        detailedUser.audiences = result.data.audiences.filter((item) => item.id === scopedAudienceId).map((item) => item.name);
+        detailedUser.audience_ids = [scopedAudienceId!];
+      }
       setSelectedUser((current) =>
         current?.id === userId ? detailedUser : current,
       );
@@ -3285,7 +3374,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
     return () => {
       active = false;
     };
-  }, [selectedUser?.id]);
+  }, [selectedUserId, dashboardRole, scopedUnitId, scopedAudienceId, scopeReady]);
 
   const filterOptions = {
     units: Array.from(
@@ -3324,8 +3413,6 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
     { length: Math.min(totalPages, 5) },
     (_, index) => index + 1,
   );
-  const firstVisible = totalUsers === 0 ? 0 : (page - 1) * pageSize + 1;
-  const lastVisible = Math.min(page * pageSize, totalUsers);
   const addUserUnitOptions =
     availableUnits.length > 0
       ? availableUnits
@@ -3551,22 +3638,20 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
     const audienceId = Number(bulkAudienceId);
     if (!audienceId || !selectedUserIds.size) return;
     setBulkAction("audience");
-    const result = await bulkAssignTenantUsersAudience(
-      [...selectedUserIds],
-      audienceId,
-    );
+    const result = await addTenantAudienceMembers(audienceId, [...selectedUserIds]);
     setBulkAction(null);
     if (!result.success) {
       showToast("error", "Audience assignment failed", result.message);
       return;
     }
-    const summary = describeBulkResult(result.data, "users assigned");
+    const assigned = result.data.assigned?.length ?? selectedUserIds.size;
+    const rejected = result.data.rejected?.length ?? 0;
     showToast(
-      summary.failed > 0 ? "warning" : "success",
-      summary.failed > 0
+      rejected > 0 ? "warning" : "success",
+      rejected > 0
         ? "Audience assignment partially completed"
         : "Audience assigned",
-      summary.description,
+      `${assigned} user${assigned === 1 ? "" : "s"} assigned${rejected > 0 ? `; ${rejected} rejected.` : "."}`,
     );
     setBulkAudienceId("");
     setBulkAudienceOpen(false);
@@ -3700,7 +3785,6 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
         description="Manage all users across your organization's ecosystem"
       />
 
-      {users.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {[
             {
@@ -3789,9 +3873,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
             ) : null}
           </Card>
         </div>
-      ) : null}
 
-        {users.length > 0 ? (
           <>
             {creationBlocked ? (
               <div className="mt-5">
@@ -3804,7 +3886,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
               </div>
             ) : null}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-border bg-muted/60 p-1">
               {(["table", "grid"] as const).map((item) => {
                 const Icon = item === "table" ? List : Grid2X2;
                 return (
@@ -3812,14 +3894,15 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
                     key={item}
                     type="button"
                     onClick={() => setView(item)}
+                    aria-pressed={view === item}
                     className={cn(
-                      "flex min-h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold capitalize",
+                      "flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       view === item
-                        ? "border-primary text-primary"
-                        : "border-transparent text-slate-500 dark:text-slate-400",
+                        ? "bg-card text-primary shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-4 w-4" />
                     {item}
                   </button>
                 );
@@ -3838,7 +3921,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
                     return next;
                   })
                 }
-                className="min-h-11 px-3 text-sm font-semibold text-slate-500 transition hover:text-primary dark:text-slate-400 dark:hover:text-teal-300"
+                className="min-h-10 rounded-lg px-3 text-sm font-semibold text-muted-foreground transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {filtered.length > 0 &&
                 filtered.every((user) => selectedUserIds.has(user.id))
@@ -3849,7 +3932,8 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
             <div className="flex w-full gap-3 sm:w-auto">
               <Button
                 variant="outline"
-                className={cn(modalButtonClassName, "flex-1 sm:flex-none")}
+                size="dashboard"
+                className="flex-1 sm:flex-none"
                 disabled={creationBlocked}
                 title={creationBlocked ? creationBlockedMessage : "Import users"}
                 onClick={() => setImportOpen(true)}
@@ -3858,7 +3942,8 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
                 <Download className="h-4 w-4" />
               </Button>
               <Button
-                className={cn(modalButtonClassName, "flex-1 sm:flex-none")}
+                size="dashboard"
+                className="flex-1 sm:flex-none"
                 disabled={creationBlocked}
                 title={creationBlocked ? creationBlockedMessage : "Add user"}
                 onClick={() => setAddOpen(true)}
@@ -3869,7 +3954,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
             </div>
           </div>
 
-          {view !== "table" || filtered.length === 0 ? <div className="mt-1">{usersTableFilters}</div> : null}
+          <div className="mt-3">{usersTableFilters}</div>
           {selectedUserIds.size > 0 ? (
             <Card
               className={cn(
@@ -4073,11 +4158,26 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
             </Card>
           ) : null}
         </>
-      ) : null}
 
-      {usersLoading ? (
-        <div className="flex min-h-[420px] items-center justify-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-          Loading users…
+      {usersRefreshing && users.length > 0 ? <span className="sr-only" role="status">Updating users</span> : null}
+      {usersError && users.length > 0 ? <p role="status" className="mt-3 text-xs text-amber-700 dark:text-amber-300">Could not refresh users. Showing the last loaded results. {usersError}</p> : null}
+      {!scopeReady ? (
+        <div className="mt-4 rounded-2xl border border-border bg-card px-6 py-16 text-center">
+          <h2 className="text-lg font-semibold text-foreground">Select an accessible {dashboardRole === "unit" ? "unit" : "audience"}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Choose an assigned {dashboardRole === "unit" ? "unit" : "audience"} to see its users.</p>
+        </div>
+      ) : usersLoading && users.length === 0 ? (
+        <DataTablePanel darkMode={darkMode} className="mt-3" aria-busy="true">
+          <DataTable minWidthClassName="min-w-[1160px]">
+            <thead><tr><th>Name</th><th>Email and identification</th><th>Unit</th><th>Audience</th><th>Role</th><th>Status</th><th>Access</th><th>Date added</th><th>Actions</th></tr></thead>
+            <tbody><tr><td colSpan={9} className="py-16 text-center text-sm text-muted-foreground"><LoaderCircle className="mx-auto mb-2 h-5 w-5 animate-spin text-primary" />Loading users…</td></tr></tbody>
+          </DataTable>
+        </DataTablePanel>
+      ) : usersError && users.length === 0 ? (<div role="alert" className="mt-4 rounded-xl border border-rose-200 p-6 text-sm text-rose-600">{usersError}</div>) : users.length === 0 && (query.trim() || unit !== "all" || audience !== "all" || status !== "all" || role !== "all") ? (
+        <div className="mt-4 rounded-2xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
+          <h2 className="text-lg font-semibold text-foreground">No users match your filters</h2>
+          <p className="mt-2">Adjust your search or filters to see more users.</p>
+          <Button variant="outline" className="mt-5" onClick={() => { setQuery(""); setUnit("all"); setAudience("all"); setStatus("all"); setAccessStatus("all"); setRole("all"); setPage(1); }}>Clear filters</Button>
         </div>
       ) : users.length === 0 ? (
         <div className="flex min-h-[620px] flex-col items-center justify-center px-4 py-12 text-center">
@@ -4172,21 +4272,12 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
         </div>
       ) : view === "table" ? (
         <DataTablePanel darkMode={darkMode} className="mt-3">
-          <div className={cn("border-b px-4", darkMode ? "border-slate-800" : "border-slate-200")}>{usersTableFilters}</div>
           <DataTable darkMode={darkMode} minWidthClassName="min-w-[1160px]">
-            <thead><tr><th>Name</th><th>Email / ID</th><th>Unit</th><th>Audience</th><th>Role</th><th>Status</th><th>Access</th><th>Date Added</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email and identification</th><th>Unit</th><th>Audience</th><th>Role</th><th>Status</th><th>Access</th><th>Date added</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
             {filtered.map((user) => (
-              <tr
-                key={user.id}
-                className={cn(
-                  "border-t",
-                  darkMode
-                    ? "border-slate-800 hover:bg-slate-800/50"
-                    : "border-slate-200 hover:bg-slate-50",
-                )}
-              >
-                <td className="px-4 py-4">
+              <tr key={user.id}>
+                <td>
                   <span className="flex items-center gap-2 font-semibold">
                     <input
                       className="accent-primary"
@@ -4204,56 +4295,35 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
                     ) : null}
                   </span>
                 </td>
-                <td className="px-4 py-4 text-slate-500 dark:text-slate-400">
-                  {displayUserIdentity(user)}
+                <td className="text-muted-foreground">
+                  <UserIdentity user={user} />
                 </td>
-                <td className="px-4 py-4 text-xs font-bold uppercase">
+                <td className="text-muted-foreground">
                   {user.unit}
                 </td>
-                <td className="max-w-56 px-4 py-4">
+                <td className="max-w-56">
                   <AudienceTags audiences={user.audiences} />
                 </td>
-                <td className="px-4 py-4 text-slate-500 dark:text-slate-400">
+                <td className="text-muted-foreground">
                   {displayUserRole(user.role)}
                 </td>
-                <td className="px-4 py-4">
+                <td>
                   <StatusPill status={user.status} />
                 </td>
-                <td className="px-4 py-4">
+                <td>
                   <AccessStatusPill status={user.accessStatus} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-4 text-slate-500 dark:text-slate-400">
+                <td className="whitespace-nowrap text-muted-foreground">
                   {user.dateAdded}
                 </td>
-                <td className="px-4 py-4">
-                  <button
-                    type="button"
-                    onClick={() => openUserDetails(user)}
-                    aria-label={`View ${user.name}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <Eye className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                  </button>
+                <td className="text-right">
+                  <ActionMenu label={`Actions for ${user.name}`} items={[{ label: "View profile", onSelect: () => openUserDetails(user) }]} />
                 </td>
               </tr>
             ))}
             </tbody>
           </DataTable>
-          <PaginationControl
-            darkMode={darkMode}
-            summary={`Showing ${firstVisible}-${lastVisible} of ${totalUsers} users`}
-            items={pageItems}
-            activePage={page}
-            onPageChange={setPage}
-            onPreviousPage={() =>
-              setPage((current) => Math.max(1, current - 1))
-            }
-            onNextPage={() =>
-              setPage((current) => Math.min(totalPages, current + 1))
-            }
-            hasPreviousPage={page > 1}
-            hasNextPage={page < totalPages}
-          />
+          {totalUsers > pageSize ? <TablePagination page={page} pageSize={pageSize} total={totalUsers} onPageChange={setPage} /> : null}
         </DataTablePanel>
       ) : (
         <>
@@ -4291,7 +4361,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
                         ) : null}
                       </h3>
                       <div className="text-sm font-semibold text-primary">
-                        {displayUserIdentity(user)}
+                        <UserIdentity user={user} />
                       </div>
                     </div>
                   </div>
@@ -4327,21 +4397,7 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
             ))}
           </div>
           <div className="mt-4">
-            <PaginationControl
-              darkMode={darkMode}
-              summary={`Showing ${firstVisible}-${lastVisible} of ${totalUsers} users`}
-              items={pageItems}
-              activePage={page}
-              onPageChange={setPage}
-              onPreviousPage={() =>
-                setPage((current) => Math.max(1, current - 1))
-              }
-              onNextPage={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-              }
-              hasPreviousPage={page > 1}
-              hasNextPage={page < totalPages}
-            />
+            <TablePagination page={page} pageSize={pageSize} total={totalUsers} onPageChange={setPage} />
           </div>
         </>
       )}
@@ -4523,7 +4579,6 @@ export function UsersWorkspace({ darkMode }: { darkMode: boolean }) {
       {importOpen ? (
         <ImportUsersModal
           darkMode={darkMode}
-          existingUsers={users}
           onClose={() => setImportOpen(false)}
           onImport={(importedUsers) =>
             setUsers((current) => [...importedUsers, ...current])

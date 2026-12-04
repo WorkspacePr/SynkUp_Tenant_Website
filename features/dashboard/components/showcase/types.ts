@@ -30,6 +30,7 @@ export type ToastData = {
 };
 
 export type SessionRow = {
+  id?: string;
   title: string;
   meta: string;
   time: string;

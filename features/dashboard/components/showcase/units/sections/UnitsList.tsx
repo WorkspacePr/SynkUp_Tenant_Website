@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import {
   MetricGridInternal,
+  MetricGridSkeleton,
   PlanUsageActions,
   UnitsEmptyState,
-  UnitsLoadingState,
 } from "../shared";
 import type { OverviewMetric, UnitSummary } from "../types";
 import { UnitTablePanel } from "./UnitTablePanel";
@@ -34,6 +34,7 @@ export function UnitsList({
   onPreviousPage,
   onNextPage,
   onPageChange,
+  onOpenUnit,
   metrics,
 }: {
   darkMode: boolean;
@@ -57,6 +58,7 @@ export function UnitsList({
   onPreviousPage?: () => void;
   onNextPage?: () => void;
   onPageChange?: (page: number) => void;
+  onOpenUnit?: (unit: UnitSummary) => void;
   metrics?: OverviewMetric[];
 }) {
   const [statusFilter, setStatusFilter] = useState("all");
@@ -96,15 +98,14 @@ export function UnitsList({
           onAction={canCreateUnits ? onOpenCreateUnit : undefined}
         />
       ) : (
-        loading ? (
-          <UnitsLoadingState darkMode={darkMode} />
-        ) : (
+        (
           <>
-            <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />
+            {loading ? <MetricGridSkeleton darkMode={darkMode} /> : <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />}
             <UnitTablePanel
+              onOpenUnit={onOpenUnit}
               darkMode={darkMode}
               units={units}
-              tableLoading={tableLoading}
+              tableLoading={tableLoading || loading}
               error={error}
               query={query}
               onQueryChange={onQueryChange}

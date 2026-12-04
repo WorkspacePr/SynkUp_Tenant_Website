@@ -19,6 +19,11 @@ import { mapUnitAdminDashboardData } from "./adapters";
 import { UnitAdminHeader } from "./UnitAdminHeader";
 import { UnitOverviewMetrics } from "./UnitOverviewMetrics";
 import { UnitSessionWorkspace } from "./UnitSessionWorkspace";
+import { DashboardLoadingLayout } from "@/features/dashboard/components/showcase/DashboardLoadingLayout";
+import { dashboardCacheKey } from "@/features/dashboard/components/showcase/dashboard-cache";
+import { DashboardFreshness } from "@/features/dashboard/components/showcase/DashboardFreshness";
+
+const dashboardCache = new Map<string, UnitAdminDashboardResponse>();
 
 type UnitAdminDashboardProps = {
   darkMode: boolean;
@@ -42,17 +47,18 @@ function UnitAdminDashboardComponent({
 
   useEffect(() => {
     let active = true;
-    setResponse(null);
-    setRequestState("loading");
+    const key = dashboardCacheKey("unit", unitId);
+    queueMicrotask(() => { if (active) { setResponse(dashboardCache.get(key) ?? null); setRequestState("loading"); } });
 
     void getUnitAdminDashboard(unitId).then((result) => {
       if (!active) return;
       if (!result.success) {
-        setResponse(null);
+        if (result.status === 401 || result.status === 403) { dashboardCache.delete(key); setResponse(null); }
         setRequestMessage(result.message);
         setRequestState(result.status === 401 || result.status === 403 ? "permission" : "error");
         return;
       }
+      dashboardCache.set(key, result.data);
       setResponse(result.data);
       setRequestMessage("");
       setRequestState("default");
@@ -62,18 +68,20 @@ function UnitAdminDashboardComponent({
   }, [reloadKey, unitId]);
 
   const data = useMemo(
-    () => response ? mapUnitAdminDashboardData({ response, userName }) : null,
-    [response, userName],
+    () => response && (unitId === undefined || response.scope.unit_id === unitId)
+      ? mapUnitAdminDashboardData({ response, userName }) : null,
+    [response, userName, unitId],
   );
 
   if (!data) {
+    if (requestState === "loading") return <DashboardLoadingLayout darkMode={darkMode} label="Loading Unit Admin dashboard" />;
     return (
       <div className="space-y-6 py-4">
         {renderWidgetState({
           darkMode,
           state: requestState === "default" ? "error" : requestState,
-          title: requestState === "loading" ? "Loading Unit Admin dashboard" : requestState === "permission" ? "Unit Admin access is required" : "Unable to load the dashboard",
-          description: requestState === "loading" ? `Preparing the latest metrics for ${activeScope}.` : requestMessage || "Try loading the dashboard again.",
+          title: requestState === "permission" ? "Unit Admin access is required" : "Unable to load the dashboard",
+          description: requestMessage || `Try loading the dashboard for ${activeScope} again.`,
           onRetry: retry,
         })}
       </div>
@@ -82,6 +90,9 @@ function UnitAdminDashboardComponent({
 
   return (
     <div className="space-y-6 py-4">
+      {requestState === "loading" ? <span role="status" className="sr-only">Updating dashboard</span> : null}
+      {requestState === "error" ? <p role="status" className="text-sm text-amber-700 dark:text-amber-300">Could not refresh the dashboard. Showing the last loaded data. {requestMessage}</p> : null}
+      <DashboardFreshness generatedAt={response?.generated_at} refreshing={requestState === "loading"} />
       <UnitAdminHeader
         darkMode={darkMode}
         greeting={data.greeting}
@@ -100,10 +111,9 @@ function UnitAdminDashboardComponent({
         darkMode={darkMode}
         title="Attention Required"
         subtitle="Review attendance, user, and audience issues that need unit action."
-        action={<button type="button" className="text-sm font-semibold text-primary">View all</button>}
       >
         {data.attentionItems.length > 0 ? (
-          <AttentionPanel darkMode={darkMode} items={data.attentionItems} />
+          <AttentionPanel darkMode={darkMode} items={data.attentionItems} role="unit" />
         ) : (
           renderWidgetState({ darkMode, state: "success", title: "Nothing needs attention", description: "There are no unit issues requiring action right now." })
         )}
@@ -139,7 +149,7 @@ function UnitAdminDashboardComponent({
         title="Quick Actions"
         subtitle="Fast access to the most common unit workflows."
       >
-        <QuickActions darkMode={darkMode} actions={data.quickActions} />
+        <QuickActions darkMode={darkMode} actions={data.quickActions} role="unit" />
       </DashboardSection>
     </div>
   );

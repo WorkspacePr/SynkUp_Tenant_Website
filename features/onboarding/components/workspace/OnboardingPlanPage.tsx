@@ -10,7 +10,7 @@ import type { PlanId } from "@/types/onboarding";
 
 export function OnboardingPlanPage() {
   const [planId, setPlanId] = useState<PlanId | "">("pro");
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">(
     "monthly",
   );
 

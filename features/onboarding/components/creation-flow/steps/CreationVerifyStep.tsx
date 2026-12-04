@@ -47,7 +47,7 @@ export function CreationVerifyStep({
 
   return (
     <div className="space-y-8 text-center">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6edf2] text-primary">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <Fingerprint className="h-5 w-5" strokeWidth={2} />
       </div>
       <div>
@@ -73,6 +73,9 @@ export function CreationVerifyStep({
             pattern="[0-9]*"
             inputMode="numeric"
             autoComplete="one-time-code"
+            aria-label="Verification code"
+            aria-invalid={Boolean(errors.verificationCode)}
+            aria-describedby={errors.verificationCode ? "signup-otp-error" : undefined}
             className="absolute inset-0 z-10 cursor-text opacity-0"
             onChange={(event) => {
               const nextValue = event.target.value.replace(/\D/g, "").slice(0, 6);
@@ -105,7 +108,7 @@ export function CreationVerifyStep({
               onBlur(event);
             }}
           />
-          <div className="flex justify-center gap-3">
+          <div className="flex justify-center gap-1.5 sm:gap-3">
             {Array.from({ length: 6 }).map((_, index) => {
               const digit = verificationCode[index] ?? "";
               const isActive =
@@ -115,7 +118,7 @@ export function CreationVerifyStep({
                 <div
                   key={index}
                   className={cn(
-                    "flex h-15 w-12 items-center justify-center rounded-2xl border bg-[#f3f6ff] text-xl font-bold transition sm:h-13 sm:w-13",
+                    "flex h-12 w-10 items-center justify-center rounded-xl border bg-card text-xl font-bold transition sm:h-13 sm:w-13",
                     digit
                       ? "border-primary/25 text-primary"
                       : "border-border text-secondary",
@@ -128,13 +131,14 @@ export function CreationVerifyStep({
             })}
           </div>
         </div>
-        <FormError message={errors.verificationCode?.message} />
+        <div id="signup-otp-error"><FormError message={errors.verificationCode?.message} /></div>
       </div>
       <Button
         type="button"
         className="w-full gap-3"
         onClick={onContinue}
         loading={isContinuing}
+        disabled={isContinuing || verificationCode.length !== 6}
       >
         Continue to Plan Selection
         <ArrowRightIcon className="h-4 w-4" />

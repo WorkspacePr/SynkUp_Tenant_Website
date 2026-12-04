@@ -11,10 +11,11 @@ type DataTableProps = TableHTMLAttributes<HTMLTableElement> & {
 export function DataTable({
   children,
   className,
-  darkMode = false,
+  darkMode: _darkMode = false,
   minWidthClassName,
   ...props
 }: DataTableProps) {
+  void _darkMode;
   return (
     <div className="overflow-x-auto">
       <table
@@ -23,10 +24,8 @@ export function DataTable({
           "w-full text-left text-sm",
           minWidthClassName,
           "[&_thead]:text-xs [&_thead]:uppercase [&_thead]:tracking-wide",
-          darkMode
-            ? "[&_thead]:bg-slate-950/50 [&_thead]:text-slate-400 [&_tbody_tr]:border-slate-800 [&_tbody_tr:hover]:bg-slate-800/60"
-            : "[&_thead]:bg-slate-50 [&_thead]:text-slate-500 [&_tbody_tr]:border-slate-200 [&_tbody_tr:hover]:bg-slate-50",
-          "[&_th]:px-5 [&_th]:py-3 [&_th]:font-semibold [&_td]:px-5 [&_td]:py-4 [&_tbody_tr]:border-t [&_tbody_tr]:transition-colors",
+          "[&_thead]:bg-muted/60 [&_thead]:text-muted-foreground [&_tbody_tr]:border-border [&_tbody_tr:hover]:bg-muted/40",
+          "[&_th]:px-5 [&_th]:py-3 [&_th]:font-semibold [&_td]:px-5 [&_td]:py-3.5 [&_tbody_tr]:border-t [&_tbody_tr]:transition-colors",
           className,
         )}
       >

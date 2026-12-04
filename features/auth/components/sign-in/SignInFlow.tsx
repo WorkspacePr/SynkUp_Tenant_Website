@@ -18,7 +18,10 @@ import { OrganizationStage } from "@/features/auth/components/sign-in/stages/Org
 import { PasswordExpiredStage } from "@/features/auth/components/sign-in/stages/PasswordExpiredStage";
 import { VerificationStage } from "@/features/auth/components/sign-in/stages/VerificationStage";
 import { resolvePostLoginRoute } from "@/features/auth/utils/post-login-route";
+import { getOrganizationOnboardingStatus } from "@/features/onboarding/api/tenant-onboarding";
+import { isWorkspaceChecklistComplete } from "@/features/onboarding/components/flow/helpers";
 import {
+  clearStoredOnboardingTokens,
   clearTenantLoginContext,
   readTenantLoginContext,
   storeAuthenticatedRoute,
@@ -77,6 +80,7 @@ export function SignInFlow() {
   const [isFindingOrganization, setIsFindingOrganization] = useState(false);
   const [isSubmittingCredentials, setIsSubmittingCredentials] = useState(false);
   const [isSubmittingVerification, setIsSubmittingVerification] = useState(false);
+  const [isFinalizingVerification, setIsFinalizingVerification] = useState(false);
   const [isResendingCode, setIsResendingCode] = useState(false);
   const [passwordExpiryError, setPasswordExpiryError] = useState("");
   const [passwordExpiryStatus, setPasswordExpiryStatus] = useState("");
@@ -271,6 +275,7 @@ export function SignInFlow() {
   }
 
   async function finalizeLogin(args?: {
+    organizationId?: number | null;
     dashboardRole?: "super" | "unit" | "audience" | null;
     unitScope?: number[];
     audienceScope?: number[];
@@ -280,7 +285,8 @@ export function SignInFlow() {
     redirectTarget?: string | null;
   }) {
     const resume = searchParams.get("resume");
-    const nextTarget = resolvePostLoginRoute({
+    let completedWorkspaceSetup = false;
+    let nextTarget = resolvePostLoginRoute({
       dashboardRole: args?.dashboardRole,
       unitScope: args?.unitScope,
       audienceScope: args?.audienceScope,
@@ -292,6 +298,28 @@ export function SignInFlow() {
       resume,
     });
 
+    if (args?.dashboardRole === "super" && nextTarget === "/onboarding") {
+      const organizationId =
+        args.organizationId ?? readTenantLoginContext()?.organizationId;
+      if (organizationId) {
+        const onboardingResult = await getOrganizationOnboardingStatus(organizationId);
+        if (
+          onboardingResult.success &&
+          isWorkspaceChecklistComplete(onboardingResult.data)
+        ) {
+          completedWorkspaceSetup = true;
+          nextTarget = resolvePostLoginRoute({
+            ...args,
+            onboardingStatus: "completed",
+            onboardingCurrentStep: "complete",
+            onboardingLaunched: true,
+            searchRedirectTo: searchParams.get("redirectTo"),
+            resume,
+          });
+        }
+      }
+    }
+
     storeAuthenticatedRoute(nextTarget);
     const currentLoginContext = readTenantLoginContext();
     clearTenantLoginContext();
@@ -299,14 +327,22 @@ export function SignInFlow() {
     if (currentLoginContext) {
       storeTenantLoginContext({
         userId: currentLoginContext.userId,
+        firstName: currentLoginContext.firstName,
+        profileName: currentLoginContext.profileName,
         organizationId: currentLoginContext.organizationId,
         organizationName: currentLoginContext.organizationName,
         dashboardRole: currentLoginContext.dashboardRole,
         unitScope: currentLoginContext.unitScope,
         audienceScope: currentLoginContext.audienceScope,
-        onboardingStatus: currentLoginContext.onboardingStatus,
-        onboardingCurrentStep: currentLoginContext.onboardingCurrentStep,
-        onboardingLaunched: currentLoginContext.onboardingLaunched,
+        onboardingStatus: completedWorkspaceSetup
+          ? "completed"
+          : currentLoginContext.onboardingStatus,
+        onboardingCurrentStep: completedWorkspaceSetup
+          ? "complete"
+          : currentLoginContext.onboardingCurrentStep,
+        onboardingLaunched: completedWorkspaceSetup
+          ? true
+          : currentLoginContext.onboardingLaunched,
         subdomain: currentLoginContext.subdomain,
         email: currentLoginContext.email,
         redirectTo: nextTarget.startsWith("/onboarding") ? "/onboarding" : undefined,
@@ -315,6 +351,17 @@ export function SignInFlow() {
     }
 
     router.push(nextTarget);
+  }
+
+  function showMemberSignInMessage() {
+    clearStoredOnboardingTokens();
+    clearTenantLoginContext();
+    setPassword("");
+    setChallengeId(null);
+    setVerificationCode("");
+    setStatusMessage("");
+    transitionToStage("credentials");
+    setCredentialError("Website access requires an admin role. As a member, download the SynkUp mobile app and sign in there.");
   }
 
   async function handleCredentialSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -363,9 +410,15 @@ export function SignInFlow() {
       return;
     }
 
+    if (result.tokens.access && !result.requiresOtp && !result.dashboardRole) {
+      showMemberSignInMessage();
+      return;
+    }
+
     storeTenantLoginContext({
       userId: result.userId ?? undefined,
       firstName: result.firstName ?? undefined,
+      profileName: result.profileName ?? undefined,
       organizationId: result.organizationId ?? undefined,
       organizationName: result.organizationName || undefined,
       dashboardRole: result.dashboardRole ?? undefined,
@@ -401,6 +454,7 @@ export function SignInFlow() {
     if (result.tokens.access) {
       storeOnboardingTokens(result.tokens);
       await finalizeLogin({
+        organizationId: result.organizationId,
         dashboardRole: result.dashboardRole,
         unitScope: result.unitScope,
         audienceScope: result.audienceScope,
@@ -433,8 +487,9 @@ export function SignInFlow() {
     }
 
     setIsSubmittingVerification(true);
+    setIsFinalizingVerification(false);
     setVerifyError("");
-    setStatusMessage("");
+    setStatusMessage("Verifying your code...");
 
     const result = await verifyTenantLoginOtp({
       challengeId,
@@ -445,36 +500,64 @@ export function SignInFlow() {
       return;
     }
 
-    setIsSubmittingVerification(false);
-
     if (!result.success) {
+      setIsSubmittingVerification(false);
+      setStatusMessage("");
       setVerifyError(result.message);
       return;
     }
 
+    const challengeContext = readTenantLoginContext();
+    const dashboardRole = result.hasRoleDetails
+      ? result.dashboardRole
+      : challengeContext?.dashboardRole;
+    if (!dashboardRole) {
+      setIsSubmittingVerification(false);
+      showMemberSignInMessage();
+      return;
+    }
+
+    storeTenantLoginContext({
+      dashboardRole,
+      unitScope: result.hasRoleDetails ? result.unitScope : challengeContext?.unitScope,
+      audienceScope: result.hasRoleDetails ? result.audienceScope : challengeContext?.audienceScope,
+    });
+    setIsFinalizingVerification(true);
+    setStatusMessage("Your code is verified. Preparing your workspace...");
     storeOnboardingTokens(result.tokens);
     if (result.userId || result.firstName) {
       storeTenantLoginContext({
         userId: result.userId ?? undefined,
         firstName: result.firstName ?? undefined,
+        profileName: result.profileName ?? undefined,
       });
     }
     const loginContext = readTenantLoginContext();
-    await finalizeLogin({
-      dashboardRole: result.dashboardRole ?? loginContext?.dashboardRole,
-      unitScope:
-        result.unitScope.length > 0 ? result.unitScope : loginContext?.unitScope,
-      audienceScope:
-        result.audienceScope.length > 0
-          ? result.audienceScope
-          : loginContext?.audienceScope,
-      onboardingStatus: result.onboardingStatus ?? loginContext?.onboardingStatus,
-      onboardingCurrentStep:
-        result.onboardingCurrentStep ?? loginContext?.onboardingCurrentStep,
-      onboardingLaunched:
-        result.onboardingLaunched ?? loginContext?.onboardingLaunched,
-      redirectTarget: result.redirectTarget,
-    });
+    try {
+      await finalizeLogin({
+        organizationId: loginContext?.organizationId,
+        dashboardRole: result.dashboardRole ?? loginContext?.dashboardRole,
+        unitScope:
+          result.unitScope.length > 0 ? result.unitScope : loginContext?.unitScope,
+        audienceScope:
+          result.audienceScope.length > 0
+            ? result.audienceScope
+            : loginContext?.audienceScope,
+        onboardingStatus: result.onboardingStatus ?? loginContext?.onboardingStatus,
+        onboardingCurrentStep:
+          result.onboardingCurrentStep ?? loginContext?.onboardingCurrentStep,
+        onboardingLaunched:
+          result.onboardingLaunched ?? loginContext?.onboardingLaunched,
+        redirectTarget: result.redirectTarget,
+      });
+    } catch {
+      if (isMountedRef.current) {
+        setIsSubmittingVerification(false);
+        setIsFinalizingVerification(false);
+        setStatusMessage("");
+        setVerifyError("Your code was accepted, but we could not finish signing you in. Please try again.");
+      }
+    }
   }
 
   function syncVerificationCode(nextValue: string) {
@@ -609,6 +692,7 @@ export function SignInFlow() {
           error={verifyError}
           statusMessage={statusMessage}
           isSubmitting={isSubmittingVerification}
+            isFinalizing={isFinalizingVerification}
           isResending={isResendingCode}
           onBack={() => {
             setVerifyError("");

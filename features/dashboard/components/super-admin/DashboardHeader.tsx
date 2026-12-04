@@ -1,8 +1,7 @@
 import { ArrowRight, Plus } from "lucide-react";
 
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
+import Link from "next/link";
 
 type DashboardHeaderProps = {
   darkMode: boolean;
@@ -10,7 +9,6 @@ type DashboardHeaderProps = {
   organisationName: string;
   statusMessage: string;
   attentionSummary: string;
-  primaryActionLabel: string;
 };
 
 export function DashboardHeader({
@@ -19,7 +17,6 @@ export function DashboardHeader({
   organisationName,
   statusMessage,
   attentionSummary,
-  primaryActionLabel,
 }: DashboardHeaderProps) {
   return (
     <div>
@@ -38,14 +35,14 @@ export function DashboardHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <Button className="min-h-12 rounded-full px-5 py-3 text-sm">
+          <Link href="/dashboard/users?view=super" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Plus className="h-4 w-4" />
-            {primaryActionLabel}
-          </Button>
-          <button
-            type="button"
+            Manage users
+          </Link>
+          <Link
+            href="/dashboard/reports?view=super"
             className={cn(
-              "inline-flex min-h-12 items-center gap-2 rounded-full border px-4 py-3 text-sm font-semibold transition",
+              "inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition",
               darkMode
                 ? "border-border bg-muted text-card-foreground hover:border-primary"
                 : "border-border bg-muted text-foreground hover:border-primary",
@@ -53,7 +50,7 @@ export function DashboardHeader({
           >
             View Reports
             <ArrowRight className="h-4 w-4" />
-          </button>
+          </Link>
         </div>
       </div>
     </div>

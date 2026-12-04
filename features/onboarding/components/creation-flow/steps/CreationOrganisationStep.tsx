@@ -103,6 +103,9 @@ export function CreationOrganisationStep({
         </div>
         <Input
           id="subdomain"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="yourorg"
           error={Boolean(errors.subdomain)}
           suffix={

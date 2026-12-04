@@ -21,7 +21,7 @@ export interface SelectProps {
   error?: boolean;
   disabled?: boolean;
   darkMode?: boolean;
-  variant?: "default" | "compact";
+  variant?: "default" | "compact" | "dashboard";
   align?: "start" | "end";
   className?: string;
   buttonClassName?: string;
@@ -176,9 +176,11 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             "flex w-full items-center justify-between gap-2 border text-left transition focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60",
             variant === "compact"
               ? "min-h-10 rounded-xl px-3 py-2 text-sm font-semibold shadow-sm"
+              : variant === "dashboard"
+                ? "min-h-11 rounded-xl bg-card px-4 py-2.5 text-sm"
               : "min-h-14 rounded-[1.15rem] bg-card px-4 py-4 shadow-[0_12px_26px_-24px_rgba(15,23,42,0.7)]",
             darkMode === true && "border-slate-700 bg-slate-900 text-white",
-            darkMode === false && variant === "compact" && "border-slate-200 bg-white text-slate-700",
+            darkMode === false && "border-border bg-card text-foreground",
             darkMode === undefined && (error ? "border-destructive" : "border-border"),
             error && "border-destructive",
             buttonClassName,

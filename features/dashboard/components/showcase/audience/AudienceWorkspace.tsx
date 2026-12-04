@@ -2,18 +2,20 @@
 
 import { DataTable } from "@/components/ui/DataTable";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { ActionMenu } from "@/components/ui/ActionMenu";
+import { SearchField } from "@/components/ui/SearchField";
+import { Button } from "@/components/ui/Button";
+import { TablePagination } from "@/components/ui/TablePagination";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Archive,
   Building2,
   Check,
-  ChevronDown,
   CircleAlert,
   LayoutGrid,
   List,
   LoaderCircle,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -25,27 +27,23 @@ import { Card } from "@/components/ui/Card";
 import { DashboardToast, type DashboardToastTone } from "@/components/ui/DashboardToast";
 import { Select } from "@/components/ui/Select";
 import {
-  archiveOrganizationOnboardingAudience,
-  addOrganizationOnboardingAudienceMembers,
-  createOrganizationOnboardingAudience,
-  createOrganizationOnboardingAdminInvite,
-  getOrganizationOnboardingAdminInviteRoles,
-  getOrganizationOnboardingAdminInvites,
-  getOrganizationOnboardingAudienceMembers,
-  getOrganizationOnboardingAudiences,
-  importOrganizationOnboardingAudienceMembers,
-  updateOrganizationOnboardingAudience,
-} from "@/features/onboarding/api/tenant-onboarding";
-import { getTenantUnits, type TenantUnitListItem } from "@/features/dashboard/api/tenant-units";
+  addTenantAudienceAdmins,
+  addTenantAudienceMembers,
+  archiveTenantAudience,
+  createTenantAudience,
+  getTenantAudienceAdmins,
+  getTenantAudienceEligibleUsers,
+  getTenantAudienceMembers,
+  getTenantAudiences,
+  updateTenantAudience,
+  type TenantAudience,
+} from "@/features/dashboard/api/tenant-audiences";
+import { getTenantUnits } from "@/features/dashboard/api/tenant-units";
+import { getUnitAdminDashboard } from "@/features/dashboard/api/unit-admin-dashboard";
+import { type TenantUserListItem } from "@/features/dashboard/api/tenant-users";
 import { readTenantLoginContext } from "@/lib/auth/tenant-session";
-import type {
-  OrganizationOnboardingAdminInvite,
-  OrganizationOnboardingAdminInviteRole,
-  OrganizationOnboardingAudience,
-  OrganizationOnboardingAudienceMember,
-} from "@/types/onboarding";
 import { cn } from "@/utils";
-import { AudienceDetailDrawer, type NewAudienceMember } from "./AudienceDetailDrawer";
+import { AudienceDetailDrawer } from "./AudienceDetailDrawer";
 
 type AudienceWorkspaceProps = {
   darkMode: boolean;
@@ -53,9 +51,13 @@ type AudienceWorkspaceProps = {
   accessRole?: "super" | "unit" | "audience";
   allowedUnitIds?: number[];
   allowedAudienceIds?: number[];
+  selectedUnitId?: number;
+  selectedAudienceId?: number;
 };
 type AudienceStatus = "Active" | "Inactive" | "Archived";
-type WorkspaceAudience = OrganizationOnboardingAudience;
+type WorkspaceAudience = TenantAudience;
+type AudienceUnitOption = { unit_id: number; name: string };
+const audienceListCache = new Map<string, { audiences: WorkspaceAudience[]; units: AudienceUnitOption[] }>();
 type ToastState = { tone: DashboardToastTone; title: string; description: string };
 type AudienceFormValues = {
   name: string;
@@ -63,8 +65,8 @@ type AudienceFormValues = {
   unit_id: string;
   description: string;
   expected_member_count: string;
-  members: NewAudienceMember[];
-  admin_email: string;
+  member_ids: number[];
+  admin_user_id: string;
 };
 
 const defaultForm: AudienceFormValues = {
@@ -73,8 +75,8 @@ const defaultForm: AudienceFormValues = {
   unit_id: "",
   description: "",
   expected_member_count: "",
-  members: [],
-  admin_email: "",
+  member_ids: [],
+  admin_user_id: "",
 };
 const audienceTypeChoices = [
   "class", "department", "team",
@@ -103,6 +105,65 @@ function StatusBadge({ audience }: { audience: WorkspaceAudience }) {
   );
 }
 
+function UserMultiSelect({
+  users,
+  selectedIds,
+  loading,
+  darkMode,
+  onChange,
+}: {
+  users: TenantUserListItem[];
+  selectedIds: number[];
+  loading: boolean;
+  darkMode: boolean;
+  onChange: (ids: number[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const filteredUsers = users.filter((user) => {
+    const term = query.trim().toLowerCase();
+    return !term || `${user.full_name} ${user.email ?? ""} ${user.matric_or_staff_id ?? ""}`.toLowerCase().includes(term);
+  });
+
+  return (
+    <div className={cn("overflow-hidden rounded-xl border", darkMode ? "border-slate-700 bg-slate-800" : "border-slate-200 bg-white")}>
+      <div className="flex items-center gap-2 border-b border-inherit px-3">
+        <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search by name, email or ID"
+          className="min-h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+        />
+      </div>
+      <div className="max-h-48 overflow-y-auto p-1.5">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin text-primary" />Loading users.</div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-500">No eligible users were found in this unit.</div>
+        ) : filteredUsers.map((user) => {
+          const selected = selectedIds.includes(user.id);
+          return (
+            <button
+              key={user.id}
+              type="button"
+              onClick={() => onChange(selected ? selectedIds.filter((id) => id !== user.id) : [...selectedIds, user.id])}
+              className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition", darkMode ? "hover:bg-slate-700" : "hover:bg-slate-50")}
+            >
+              <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border", selected ? "border-primary bg-primary text-white" : darkMode ? "border-slate-600" : "border-slate-300")}>
+                {selected ? <Check className="h-3.5 w-3.5" /> : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{user.full_name}</span>
+                <span className="block truncate text-xs text-slate-500">{user.email || user.matric_or_staff_id || "No email or ID"}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function AudienceModal({
   darkMode,
   units,
@@ -113,7 +174,7 @@ function AudienceModal({
   onSubmit,
 }: {
   darkMode: boolean;
-  units: TenantUnitListItem[];
+  units: AudienceUnitOption[];
   audience: WorkspaceAudience | null;
   saving: boolean;
   canAssignAdmin: boolean;
@@ -126,10 +187,27 @@ function AudienceModal({
     unit_id: String(audience.unit),
     description: audience.description ?? "",
     expected_member_count: audience.expected_member_count == null ? "" : String(audience.expected_member_count),
-    members: [],
-    admin_email: "",
+    member_ids: [],
+    admin_user_id: "",
   } : { ...defaultForm, unit_id: units[0] ? String(units[0].unit_id) : "" });
-  const [draftMember, setDraftMember] = useState<NewAudienceMember>({ first_name: "", last_name: "", email: "", identifier: "" });
+  const [unitUsers, setUnitUsers] = useState<TenantUserListItem[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+
+  useEffect(() => {
+    if (audience || !values.unit_id) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setUsersLoading(true);
+      void getTenantAudienceEligibleUsers(Number(values.unit_id), { status: "active", exclude_assigned: false, page: 1, page_size: 250 }).then((result) => {
+        if (cancelled) return;
+        setUnitUsers(result.success ? result.data.results : []);
+        setUsersLoading(false);
+      });
+    }, 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [audience, values.unit_id]);
+
+  const adminCandidates = unitUsers.filter((user) => user.role !== "super_admin" && user.role !== "unit_admin");
 
   const fieldClass = cn(
     "mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15",
@@ -158,7 +236,7 @@ function AudienceModal({
           <label className="text-sm font-semibold">Unit
             <Select
               value={values.unit_id}
-              onChange={(unit_id) => setValues({ ...values, unit_id })}
+              onChange={(unit_id) => { setUnitUsers([]); setValues({ ...values, unit_id, member_ids: [], admin_user_id: "" }); }}
               options={units.map((unit) => ({ label: unit.name, value: String(unit.unit_id) }))}
               placeholder="Select a unit"
               className="mt-1.5"
@@ -188,20 +266,27 @@ function AudienceModal({
           </label>
           {!audience ? (
             <div className="sm:col-span-2">
-              <div className="flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">Initial members <span className="font-normal text-slate-400">(optional)</span></div><p className="mt-1 text-xs text-slate-500">Add people now, or manage them later from the audience profile.</p></div><span className="text-xs font-semibold text-primary">{values.members.length} added</span></div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <input value={draftMember.first_name} onChange={(event) => setDraftMember({ ...draftMember, first_name: event.target.value })} placeholder="First name" className={fieldClass} />
-                <input value={draftMember.last_name} onChange={(event) => setDraftMember({ ...draftMember, last_name: event.target.value })} placeholder="Last name" className={fieldClass} />
-                <input type="email" value={draftMember.email} onChange={(event) => setDraftMember({ ...draftMember, email: event.target.value })} placeholder="Email address" className={fieldClass} />
-                <div className="flex gap-2"><input value={draftMember.identifier} onChange={(event) => setDraftMember({ ...draftMember, identifier: event.target.value })} placeholder="Member ID" className={fieldClass} /><button type="button" disabled={!draftMember.first_name.trim() || !draftMember.last_name.trim() || !draftMember.email.trim()} onClick={() => { setValues({ ...values, members: [...values.members, draftMember] }); setDraftMember({ first_name: "", last_name: "", email: "", identifier: "" }); }} className="mt-1.5 rounded-xl bg-teal-50 px-3 text-xs font-semibold text-primary disabled:opacity-40">Add</button></div>
-              </div>
-              {values.members.length > 0 ? <div className="mt-3 flex flex-wrap gap-2">{values.members.map((member, index) => <button key={`${member.email}-${index}`} type="button" onClick={() => setValues({ ...values, members: values.members.filter((_, memberIndex) => memberIndex !== index) })} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700">{member.first_name} {member.last_name}<X className="h-3 w-3" /></button>)}</div> : null}
+              <div className="flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">Initial members <span className="font-normal text-slate-400">(optional)</span></div><p className="mt-1 text-xs text-slate-500">Select existing users from the chosen unit.</p></div><span className="text-xs font-semibold text-primary">{values.member_ids.length} selected</span></div>
+              <div className="mt-3"><UserMultiSelect users={unitUsers} selectedIds={values.member_ids} loading={usersLoading} darkMode={darkMode} onChange={(member_ids) => setValues({ ...values, member_ids })} /></div>
             </div>
           ) : null}
           {!audience && canAssignAdmin ? (
-            <label className="text-sm font-semibold sm:col-span-2">Audience admin email <span className="font-normal text-slate-400">(optional)</span>
-              <input type="email" value={values.admin_email} onChange={(event) => setValues({ ...values, admin_email: event.target.value })} placeholder="admin@example.com" className={fieldClass} />
-              <span className="mt-1.5 block text-xs font-normal text-slate-500">They will receive an invitation to manage this audience.</span>
+            <label className="text-sm font-semibold sm:col-span-2">Audience admin <span className="font-normal text-slate-400">(optional)</span>
+              <Select
+                value={values.admin_user_id}
+                onChange={(admin_user_id) => setValues({ ...values, admin_user_id })}
+                options={adminCandidates.map((user) => ({ label: `${user.full_name}${user.email ? ` · ${user.email}` : ""}`, value: String(user.id) }))}
+                placeholder={values.unit_id ? "Select an existing user" : "Select a unit first"}
+                loading={usersLoading}
+                disabled={!values.unit_id}
+                emptyMessage="No eligible users in this unit"
+                className="mt-1.5"
+                buttonClassName="min-h-[42px] rounded-xl px-3.5 py-2.5 text-sm font-normal shadow-none"
+                variant="compact"
+                darkMode={darkMode}
+                aria-label="Audience admin"
+              />
+              <span className="mt-1.5 block text-xs font-normal text-slate-500">Only active users in the selected unit can be assigned.</span>
             </label>
           ) : null}
         </div>
@@ -224,24 +309,37 @@ export function AudienceWorkspace({
   accessRole = "super",
   allowedUnitIds = [],
   allowedAudienceIds = [],
+  selectedUnitId,
+  selectedAudienceId,
 }: AudienceWorkspaceProps) {
   const [organizationId] = useState<number | null>(() => readTenantLoginContext()?.organizationId ?? null);
   const [audiences, setAudiences] = useState<WorkspaceAudience[]>([]);
-  const [units, setUnits] = useState<TenantUnitListItem[]>([]);
+  const [units, setUnits] = useState<AudienceUnitOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [view, setView] = useState<"table" | "grid">("table");
+  const [page, setPage] = useState(1);
   const [modalAudience, setModalAudience] = useState<WorkspaceAudience | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [busyAudienceId, setBusyAudienceId] = useState<number | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [adminRoles, setAdminRoles] = useState<OrganizationOnboardingAdminInviteRole[]>([]);
-  const [adminInvites, setAdminInvites] = useState<OrganizationOnboardingAdminInvite[]>([]);
   const [selectedAudience, setSelectedAudience] = useState<WorkspaceAudience | null>(null);
-  const [audienceMembers, setAudienceMembers] = useState<OrganizationOnboardingAudienceMember[]>([]);
+  const requestedAudienceId = useSearchParams().get("audienceId");
+  useEffect(() => {
+    const id = Number(requestedAudienceId);
+    if (!Number.isInteger(id) || id <= 0 || loading) return;
+    const match = audiences.find((item) => item.audience_id === id);
+    if (!match) return;
+    const timer = window.setTimeout(() => setSelectedAudience(match), 0);
+    return () => window.clearTimeout(timer);
+  }, [requestedAudienceId, audiences, loading]);
+  const [audienceUsers, setAudienceUsers] = useState<TenantUserListItem[]>([]);
+  const [audienceAdmins, setAudienceAdmins] = useState<TenantUserListItem[]>([]);
+  const [unitCandidates, setUnitCandidates] = useState<TenantUserListItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState("");
@@ -252,54 +350,47 @@ export function AudienceWorkspace({
       setError("Your organization could not be identified. Sign in again to manage audiences.");
       return;
     }
-    setLoading(true);
+    const context = readTenantLoginContext();
+    const cacheKey = JSON.stringify({ organizationId, userId: context?.userId, role, accessRole, selectedUnitId, selectedAudienceId, allowedUnitIds, allowedAudienceIds });
+    const cached = audienceListCache.get(cacheKey);
+    if (cached) { setAudiences(cached.audiences); setUnits(cached.units); setLoading(false); setRefreshing(true); }
+    else { setLoading(true); setAudiences([]); setRefreshing(false); }
     setError("");
+    if ((role === "unit" && (!selectedUnitId || !allowedUnitIds.includes(selectedUnitId))) ||
+        (role === "audience" && (!selectedAudienceId || !allowedAudienceIds.includes(selectedAudienceId)))) {
+      setAudiences([]); setLoading(false); setRefreshing(false);
+      return;
+    }
     const [audiencesResult, unitsResult] = await Promise.all([
-      getOrganizationOnboardingAudiences(organizationId),
-      getTenantUnits({ page: 1 }),
+      getTenantAudiences({ page: 1, page_size: 250, unit_id: role === "unit" ? selectedUnitId : undefined }),
+      accessRole === "super" ? getTenantUnits({ page: 1 }) : accessRole === "unit" ? getUnitAdminDashboard() : Promise.resolve(null),
     ]);
     const visibleAudiences = audiencesResult.success
       ? audiencesResult.data.results.filter((audience) => {
-          if (accessRole === "super") return true;
-          if (accessRole === "unit") return allowedUnitIds.includes(audience.unit);
-          return allowedAudienceIds.includes(audience.audience_id);
+          if (role === "unit") return audience.unit === selectedUnitId && allowedUnitIds.includes(audience.unit);
+          if (role === "audience") return audience.audience_id === selectedAudienceId && allowedAudienceIds.includes(audience.audience_id);
+          return accessRole === "super" || allowedUnitIds.includes(audience.unit);
         })
       : [];
     if (audiencesResult.success) setAudiences(visibleAudiences);
     else setError(audiencesResult.message);
-    if (unitsResult.success) {
-      const visibleUnitIds = accessRole === "audience"
-        ? new Set(visibleAudiences.map((audience) => audience.unit))
-        : null;
-      setUnits(unitsResult.data.data.filter((unit) => {
-        if (accessRole === "super") return true;
-        if (accessRole === "unit") return allowedUnitIds.includes(unit.unit_id);
-        return visibleUnitIds?.has(unit.unit_id) ?? false;
-      }));
-    }
+    const permittedUnits: AudienceUnitOption[] = accessRole === "super" && unitsResult?.success && "data" in unitsResult.data
+      ? unitsResult.data.data.map((unit) => ({ unit_id: unit.unit_id, name: unit.name }))
+      : accessRole === "unit" && unitsResult?.success && "scope" in unitsResult.data
+        ? unitsResult.data.scope.accessible_units.filter((unit) => allowedUnitIds.includes(unit.id)).map((unit) => ({ unit_id: unit.id, name: unit.name }))
+        : visibleAudiences.map((audience) => ({ unit_id: audience.unit, name: audience.unit_name ?? `Unit ${audience.unit}` }));
+    const visibleUnits = [...new Map(permittedUnits.map((unit) => [unit.unit_id, unit])).values()];
+    setUnits(visibleUnits);
+    if (audiencesResult.success) audienceListCache.set(cacheKey, { audiences: visibleAudiences, units: visibleUnits });
     setLoading(false);
-  }, [accessRole, allowedAudienceIds, allowedUnitIds, organizationId]);
+    setRefreshing(false);
+  }, [accessRole, role, selectedUnitId, selectedAudienceId, allowedAudienceIds, allowedUnitIds, organizationId]);
 
   useEffect(() => {
     if (!organizationId) return;
     const timer = window.setTimeout(() => void loadWorkspace(), 0);
     return () => window.clearTimeout(timer);
   }, [loadWorkspace, organizationId]);
-
-  const loadAdminSupport = useCallback(async () => {
-    if (!organizationId || accessRole === "audience") return;
-    const [rolesResult, invitesResult] = await Promise.all([
-      getOrganizationOnboardingAdminInviteRoles(organizationId),
-      getOrganizationOnboardingAdminInvites(organizationId),
-    ]);
-    if (rolesResult.success) setAdminRoles(rolesResult.data);
-    if (invitesResult.success) setAdminInvites(invitesResult.data.results);
-  }, [accessRole, organizationId]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadAdminSupport(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadAdminSupport]);
 
   const unitNames = useMemo(() => new Map(units.map((unit) => [unit.unit_id, unit.name])), [units]);
   const audienceTypes = useMemo(() => [...new Set(audiences.map((audience) => audience.audience_type).filter(Boolean))].sort(), [audiences]);
@@ -310,6 +401,9 @@ export function AudienceWorkspace({
     const matchesType = typeFilter === "all" || audience.audience_type === typeFilter;
     return matchesQuery && matchesStatus && matchesType;
   }), [audiences, query, statusFilter, typeFilter, unitNames]);
+  const pageSize = 10;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visibleAudiences = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const activeCount = audiences.filter((audience) => audience.is_active && !audience.is_archived).length;
   const archivedCount = audiences.filter((audience) => audience.is_archived).length;
@@ -328,98 +422,72 @@ export function AudienceWorkspace({
       unit_id: Number(values.unit_id),
       description: values.description.trim() || null,
       expected_member_count: values.expected_member_count === "" ? null : Number(values.expected_member_count),
+      ...(!modalAudience ? {
+        initial_member_ids: values.member_ids,
+        admin_user_ids: values.admin_user_id ? [Number(values.admin_user_id)] : [],
+      } : {}),
     };
     const result = modalAudience
-      ? await updateOrganizationOnboardingAudience(organizationId, modalAudience.audience_id, payload)
-      : await createOrganizationOnboardingAudience(organizationId, payload);
+      ? await updateTenantAudience(modalAudience.audience_id, payload)
+      : await createTenantAudience(payload);
     if (!result.success) {
       setSaving(false);
       setToast({ tone: "error", title: "Could not save audience", description: result.message });
       return;
     }
-    const createdAudience = result.data;
-    const setupErrors: string[] = [];
-    if (!modalAudience && values.members.length > 0) {
-      const membersResult = await addOrganizationOnboardingAudienceMembers(organizationId, createdAudience.audience_id, {
-        members: values.members.map((member) => ({
-          first_name: member.first_name.trim(),
-          last_name: member.last_name.trim(),
-          email: member.email.trim(),
-          identifier: member.identifier.trim() || undefined,
-          identifier_type: member.identifier.trim() ? "member_id" : undefined,
-        })),
-      });
-      if (!membersResult.success) setupErrors.push(membersResult.message);
-    }
-    if (!modalAudience && values.admin_email.trim()) {
-      const audienceAdminRole = adminRoles.find((role) => role.name.toLowerCase().replaceAll("_", " ").includes("audience admin"));
-      if (!audienceAdminRole) {
-        setupErrors.push("The Audience Admin role is not available for invitations.");
-      } else {
-        const inviteResult = await createOrganizationOnboardingAdminInvite(organizationId, {
-          invited_email: values.admin_email.trim(),
-          invited_role_id: audienceAdminRole.role_id,
-          invited_unit_id: createdAudience.unit,
-          invited_audience_id: createdAudience.audience_id,
-        });
-        if (!inviteResult.success) setupErrors.push(inviteResult.message);
-      }
-    }
     setSaving(false);
     setModalAudience(undefined);
-    setToast({ tone: setupErrors.length > 0 ? "warning" : "success", title: modalAudience ? "Audience updated" : "Audience created", description: setupErrors.length > 0 ? `${createdAudience.name} was saved, but some setup could not be completed: ${setupErrors.join(" ")}` : `${createdAudience.name} and its initial access have been saved.` });
+    setToast({ tone: "success", title: modalAudience ? "Audience updated" : "Audience created", description: `${result.data.name} and its access have been saved.` });
     await loadWorkspace();
-    await loadAdminSupport();
   }
 
-  const loadAudienceMembers = useCallback(async (audience: WorkspaceAudience) => {
-    if (!organizationId) return;
+  const loadAudienceUsers = useCallback(async (audience: WorkspaceAudience) => {
     setDetailLoading(true);
     setDetailError("");
-    const result = await getOrganizationOnboardingAudienceMembers(organizationId, audience.audience_id);
-    if (result.success) setAudienceMembers(result.data.results);
-    else { setAudienceMembers([]); setDetailError(result.message); }
+    const [membersResult, adminsResult, candidatesResult] = await Promise.all([
+      getTenantAudienceMembers(audience.audience_id, { page: 1, page_size: 250 }),
+      getTenantAudienceAdmins(audience.audience_id, { page: 1, page_size: 250 }),
+      getTenantAudienceEligibleUsers(audience.unit, { audience_id: audience.audience_id, status: "active", exclude_assigned: false, page: 1, page_size: 250 }),
+    ]);
+    if (membersResult.success) setAudienceUsers(membersResult.data.results);
+    else { setAudienceUsers([]); setDetailError(membersResult.message); }
+    setAudienceAdmins(adminsResult.success ? adminsResult.data.results : []);
+    setUnitCandidates(candidatesResult.success ? candidatesResult.data.results : []);
     setDetailLoading(false);
-  }, [organizationId]);
+  }, []);
 
   function openAudience(audience: WorkspaceAudience) {
     setSelectedAudience(audience);
-    setAudienceMembers([]);
-    void loadAudienceMembers(audience);
+    setAudienceUsers([]);
+    setAudienceAdmins([]);
+    setUnitCandidates([]);
+    void loadAudienceUsers(audience);
   }
 
-  async function addAudienceMember(member: NewAudienceMember) {
-    if (!organizationId || !selectedAudience) return false;
+  async function addAudienceMembers(userIds: number[]) {
+    if (!selectedAudience || userIds.length === 0) return false;
     setDetailBusy(true);
-    const result = await addOrganizationOnboardingAudienceMembers(organizationId, selectedAudience.audience_id, { members: [{ ...member, identifier: member.identifier.trim() || undefined, identifier_type: member.identifier.trim() ? "member_id" : undefined }] });
+    const result = await addTenantAudienceMembers(selectedAudience.audience_id, userIds);
     setDetailBusy(false);
-    if (!result.success) { setToast({ tone: "error", title: "Could not add member", description: result.message }); return false; }
-    setToast({ tone: "success", title: "Member added", description: `${member.first_name} ${member.last_name} was added to ${selectedAudience.name}.` });
-    await loadAudienceMembers(selectedAudience);
+    if (!result.success) { setToast({ tone: "error", title: "Could not add members", description: result.message }); return false; }
+    setToast({ tone: "success", title: "Members assigned", description: `${userIds.length} existing user(s) were added to ${selectedAudience.name}.` });
+    await loadAudienceUsers(selectedAudience);
     return true;
   }
 
-  async function importAudienceMembers(file: File) {
-    if (!organizationId || !selectedAudience) return false;
+  async function assignAudienceAdmin(userId: number) {
+    if (!selectedAudience) return false;
+    const user = unitCandidates.find((candidate) => candidate.id === userId);
+    if (!user || user.unit?.id !== selectedAudience.unit) {
+      setToast({ tone: "error", title: "Invalid user", description: "Select an existing user from this audience's unit." });
+      return false;
+    }
     setDetailBusy(true);
-    const result = await importOrganizationOnboardingAudienceMembers(organizationId, selectedAudience.audience_id, file);
-    setDetailBusy(false);
-    if (!result.success) { setToast({ tone: "error", title: "Could not import members", description: result.message }); return false; }
-    setToast({ tone: "success", title: "Members imported", description: `${result.data.added_to_audience ?? 0} member(s) were added to ${selectedAudience.name}.` });
-    await loadAudienceMembers(selectedAudience);
-    return true;
-  }
-
-  async function inviteAudienceAdmin(email: string) {
-    if (!organizationId || !selectedAudience) return false;
-    const audienceAdminRole = adminRoles.find((role) => role.name.toLowerCase().replaceAll("_", " ").includes("audience admin"));
-    if (!audienceAdminRole) { setToast({ tone: "error", title: "Role unavailable", description: "The backend did not return an Audience Admin invite role." }); return false; }
-    setDetailBusy(true);
-    const result = await createOrganizationOnboardingAdminInvite(organizationId, { invited_email: email, invited_role_id: audienceAdminRole.role_id, invited_unit_id: selectedAudience.unit, invited_audience_id: selectedAudience.audience_id });
+    const result = await addTenantAudienceAdmins(selectedAudience.audience_id, [userId]);
     setDetailBusy(false);
     if (!result.success) { setToast({ tone: "error", title: "Could not assign admin", description: result.message }); return false; }
-    setToast({ tone: "success", title: "Admin invited", description: `${email} was invited to manage ${selectedAudience.name}.` });
-    await loadAdminSupport();
+    setToast({ tone: "success", title: "Admin assigned", description: `${user.full_name} can now manage ${selectedAudience.name}.` });
+    await loadAudienceUsers(selectedAudience);
     return true;
   }
 
@@ -434,7 +502,7 @@ export function AudienceWorkspace({
       return;
     }
     setBusyAudienceId(audience.audience_id);
-    const result = await archiveOrganizationOnboardingAudience(organizationId, audience.audience_id);
+    const result = await archiveTenantAudience(audience.audience_id);
     setBusyAudienceId(null);
     if (!result.success) {
       setToast({ tone: "error", title: "Could not archive audience", description: result.message });
@@ -448,6 +516,9 @@ export function AudienceWorkspace({
   const muted = darkMode ? "text-slate-400" : "text-slate-500";
   const border = darkMode ? "border-slate-800" : "border-slate-200";
   const surface = darkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900";
+  const scopeUnavailable = role === "unit"
+    ? !selectedUnitId || !allowedUnitIds.includes(selectedUnitId)
+    : role === "audience" && (!selectedAudienceId || !allowedAudienceIds.includes(selectedAudienceId));
 
   return (
     <section className="pb-10">
@@ -458,9 +529,9 @@ export function AudienceWorkspace({
           <p className={cn("mt-2 max-w-2xl text-sm", muted)}>Create and manage the groups that organize your members across units.</p>
         </div>
         {accessRole !== "audience" ? (
-          <button onClick={() => setModalAudience(null)} disabled={units.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50">
+          <Button size="dashboard" onClick={() => setModalAudience(null)} disabled={units.length === 0}>
             <Plus className="h-4 w-4" /> Create audience
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -473,35 +544,29 @@ export function AudienceWorkspace({
         ].map(({ label, value, icon: Icon }) => (
           <Card key={label} className={cn("rounded-2xl border p-5", surface, border)}>
             <div className="flex items-center justify-between"><span className={cn("text-sm font-medium", muted)}>{label}</span><span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-primary"><Icon className="h-4 w-4" /></span></div>
-            <div className="mt-3 text-3xl font-semibold tracking-tight">{value}</div>
+            <div className="mt-3 text-3xl font-semibold tracking-tight">{loading ? "—" : value}</div>
           </Card>
         ))}
       </div>
 
-      <DataTablePanel darkMode={darkMode} className="mt-6">
-        <div className={cn("flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between", border)}>
-          <div className="relative min-w-0 flex-1 lg:max-w-sm">
-            <Search className={cn("absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", muted)} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search audiences or units" className={cn("h-10 w-full rounded-xl border bg-transparent pl-9 pr-3 text-sm outline-none focus:border-teal-500", border)} />
-          </div>
+      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <SearchField value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search audiences or units" className="min-w-0 flex-1 lg:max-w-sm" />
           <div className="flex flex-wrap items-center gap-2">
             <Select
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(value) => { setStatusFilter(value); setPage(1); }}
               options={[{ label: "All statuses", value: "all" }, { label: "Active", value: "active" }, { label: "Inactive", value: "inactive" }, { label: "Archived", value: "archived" }]}
               className="min-w-36"
-              buttonClassName="h-10 min-h-10 rounded-xl bg-transparent px-3 py-2 text-sm font-medium shadow-none"
-              variant="compact"
+              variant="dashboard"
               darkMode={darkMode}
               aria-label="Filter by status"
             />
             <Select
               value={typeFilter}
-              onChange={setTypeFilter}
+              onChange={(value) => { setTypeFilter(value); setPage(1); }}
               options={[{ label: "All types", value: "all" }, ...audienceTypes.map((type) => ({ label: type.replaceAll("_", " "), value: type }))]}
               className="min-w-36 max-w-44"
-              buttonClassName="h-10 min-h-10 rounded-xl bg-transparent px-3 py-2 text-sm font-medium shadow-none capitalize"
-              variant="compact"
+              variant="dashboard"
               darkMode={darkMode}
               aria-label="Filter by type"
             />
@@ -511,11 +576,19 @@ export function AudienceWorkspace({
             </div>
             <button onClick={() => void loadWorkspace()} aria-label="Refresh audiences" className={cn("rounded-xl border p-2.5", border, muted)}><RefreshCw className="h-4 w-4" /></button>
           </div>
-        </div>
+      </div>
+      <DataTablePanel darkMode={darkMode} className="mt-4">
+        {refreshing ? <span role="status" className="sr-only">Updating audiences</span> : null}
+        {error && audiences.length > 0 ? <p role="status" className="border-b border-border px-5 py-2 text-xs text-amber-700 dark:text-amber-300">Could not refresh audiences. Showing the last loaded results. {error}</p> : null}
 
-        {loading ? (
-          <div className={cn("flex min-h-64 flex-col items-center justify-center gap-3", muted)}><LoaderCircle className="h-7 w-7 animate-spin text-primary" /><span className="text-sm">Loading audiences…</span></div>
-        ) : error ? (
+        {scopeUnavailable ? (
+          <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
+            <h2 className="text-lg font-semibold">Select an accessible {role === "unit" ? "unit" : "audience"}</h2>
+            <p className={cn("mt-2 max-w-md text-sm", muted)}>Choose a scope above to view its audiences.</p>
+          </div>
+        ) : loading ? (
+          <DataTable darkMode={darkMode} minWidthClassName="min-w-[780px]" aria-busy="true"><thead><tr><th>Audience</th><th>Unit</th><th>Type</th><th>Expected members</th><th>Status</th><th>Created</th><th className="text-right">Actions</th></tr></thead><tbody>{Array.from({ length: 5 }, (_, row) => <tr key={row}>{Array.from({ length: 7 }, (_, column) => <td key={column}><span className="block h-4 w-24 animate-pulse rounded bg-muted" /></td>)}</tr>)}</tbody></DataTable>
+        ) : error && audiences.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
             <CircleAlert className="h-8 w-8 text-rose-500" /><p className="mt-3 max-w-lg text-sm">{error}</p><button onClick={() => void loadWorkspace()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Try again</button>
           </div>
@@ -524,32 +597,31 @@ export function AudienceWorkspace({
             <div className="grid h-14 w-14 place-items-center rounded-2xl bg-teal-50 text-primary"><Users className="h-7 w-7" /></div>
             <h2 className="mt-5 text-lg font-semibold">No audiences yet</h2><p className={cn("mt-2 max-w-md text-sm", muted)}>Create your first audience to start organizing members across your units.</p>
             {accessRole !== "audience" ? (
-              <button onClick={() => setModalAudience(null)} disabled={units.length === 0} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" />Create audience</button>
+              <Button size="dashboard" onClick={() => setModalAudience(null)} disabled={units.length === 0} className="mt-5"><Plus className="h-4 w-4" />Create audience</Button>
             ) : null}
           </div>
         ) : filtered.length === 0 ? (
           <div className={cn("flex min-h-56 flex-col items-center justify-center gap-2 px-6 text-center", muted)}><Search className="h-6 w-6" /><p className="text-sm">No audiences match these filters.</p><button onClick={() => { setQuery(""); setStatusFilter("all"); setTypeFilter("all"); }} className="text-sm font-semibold text-primary">Clear filters</button></div>
         ) : view === "table" ? (
-          <div className="overflow-x-auto">
-            <DataTable darkMode={darkMode} className="w-full min-w-[780px] text-left text-sm">
-              <thead className={cn("text-xs uppercase tracking-wide", muted, darkMode ? "bg-slate-950/50" : "bg-slate-50")}><tr><th className="px-5 py-3 font-semibold">Audience</th><th className="px-5 py-3 font-semibold">Unit</th><th className="px-5 py-3 font-semibold">Type</th><th className="px-5 py-3 font-semibold">Expected members</th><th className="px-5 py-3 font-semibold">Status</th><th className="px-5 py-3 font-semibold">Created</th><th className="px-5 py-3" /></tr></thead>
-              <tbody>{filtered.map((audience) => (
-                <tr key={audience.audience_id} onClick={() => openAudience(audience)} className={cn("cursor-pointer border-t transition hover:bg-slate-50 dark:hover:bg-slate-800/50", border)}>
-                  <td className="px-5 py-4"><div className="font-semibold">{audience.name}</div>{audience.description ? <div className={cn("mt-1 max-w-xs truncate text-xs", muted)}>{audience.description}</div> : null}</td>
-                  <td className={cn("px-5 py-4", muted)}>{unitNames.get(audience.unit) ?? `Unit ${audience.unit}`}</td>
-                  <td className={cn("px-5 py-4 capitalize", muted)}>{audience.audience_type.replaceAll("_", " ")}</td>
-                  <td className={cn("px-5 py-4", muted)}>{audience.expected_member_count?.toLocaleString() ?? "—"}</td>
-                  <td className="px-5 py-4"><StatusBadge audience={audience} /></td>
-                  <td className={cn("px-5 py-4", muted)}>{formatDate(audience.created_at)}</td>
-                  <td className="px-5 py-4" onClick={(event) => event.stopPropagation()}>{accessRole !== "audience" ? <AudienceActions audience={audience} darkMode={darkMode} busy={busyAudienceId === audience.audience_id} onView={() => openAudience(audience)} onEdit={() => setModalAudience(audience)} onArchive={() => void archiveAudience(audience)} /> : <button type="button" onClick={() => openAudience(audience)} className="text-xs font-semibold text-primary">View</button>}</td>
+          <>
+          <DataTable darkMode={darkMode} minWidthClassName="min-w-[780px]">
+              <thead><tr><th>Audience</th><th>Unit</th><th>Type</th><th>Expected members</th><th>Status</th><th>Created</th><th className="text-right">Actions</th></tr></thead>
+              <tbody>{visibleAudiences.map((audience) => (
+                <tr key={audience.audience_id} onClick={() => openAudience(audience)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAudience(audience); } }} tabIndex={0} role="button" aria-label={`View ${audience.name}`} className="cursor-pointer">
+                  <td><div className="font-semibold">{audience.name}</div>{audience.description ? <div className={cn("mt-1 max-w-xs truncate text-xs", muted)}>{audience.description}</div> : null}</td>
+                  <td className={muted}>{unitNames.get(audience.unit) ?? `Unit ${audience.unit}`}</td>
+                  <td className={cn("capitalize", muted)}>{audience.audience_type.replaceAll("_", " ")}</td>
+                  <td className={muted}>{audience.expected_member_count?.toLocaleString() ?? "-"}</td>
+                  <td><StatusBadge audience={audience} /></td>
+                  <td className={muted}>{formatDate(audience.created_at)}</td>
+                  <td className="text-right" onClick={(event) => event.stopPropagation()}>{accessRole !== "audience" ? <AudienceActions audience={audience} darkMode={darkMode} busy={busyAudienceId === audience.audience_id} onView={() => openAudience(audience)} onEdit={() => setModalAudience(audience)} onArchive={() => void archiveAudience(audience)} /> : <ActionMenu label={`Actions for ${audience.name}`} items={[{ label: "View audience", onSelect: () => openAudience(audience) }]} />}</td>
                 </tr>
               ))}</tbody>
             </DataTable>
-            <div className={cn("border-t px-5 py-3 text-xs", muted, border)}>Showing {filtered.length} of {audiences.length} audiences</div>
-          </div>
+          </>
         ) : (
           <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((audience) => <Card key={audience.audience_id} onClick={() => openAudience(audience)} className={cn("cursor-pointer rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-md", surface, border)}>
+            {visibleAudiences.map((audience) => <Card key={audience.audience_id} onClick={() => openAudience(audience)} className={cn("cursor-pointer rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-md", surface, border)}>
               <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{audience.name}</h3><p className={cn("mt-1 text-xs", muted)}>{unitNames.get(audience.unit) ?? `Unit ${audience.unit}`}</p></div><StatusBadge audience={audience} /></div>
               <p className={cn("mt-4 min-h-10 text-sm", muted)}>{audience.description || "No description provided."}</p>
               <div className={cn("mt-4 flex items-center justify-between border-t pt-4 text-xs", border, muted)}><span className="capitalize">{audience.audience_type.replaceAll("_", " ")}</span><span>{audience.expected_member_count?.toLocaleString() ?? "—"} expected</span></div>
@@ -557,6 +629,7 @@ export function AudienceWorkspace({
             </Card>)}
           </div>
         )}
+        {filtered.length > pageSize ? <TablePagination page={currentPage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} /> : null}
       </DataTablePanel>
 
       {modalAudience !== undefined ? <AudienceModal darkMode={darkMode} units={units} audience={modalAudience} saving={saving} canAssignAdmin={accessRole !== "audience"} onClose={() => { if (!saving) setModalAudience(undefined); }} onSubmit={(values) => void saveAudience(values)} /> : null}
@@ -564,8 +637,9 @@ export function AudienceWorkspace({
         darkMode={darkMode}
         audience={selectedAudience}
         unitName={unitNames.get(selectedAudience.unit) ?? `Unit ${selectedAudience.unit}`}
-        members={audienceMembers}
-        admins={adminInvites.filter((invite) => invite.invited_audience === selectedAudience.audience_id && !["revoked", "expired"].includes(invite.status.toLowerCase()))}
+        members={audienceUsers}
+        admins={audienceAdmins}
+        availableUsers={unitCandidates.filter((user) => !audienceUsers.some((member) => member.id === user.id))}
         loading={detailLoading}
         busy={detailBusy || busyAudienceId === selectedAudience.audience_id}
         error={detailError}
@@ -573,23 +647,15 @@ export function AudienceWorkspace({
         onClose={() => setSelectedAudience(null)}
         onEdit={() => { setSelectedAudience(null); setModalAudience(selectedAudience); }}
         onArchive={() => void archiveAudience(selectedAudience)}
-        onAddMember={addAudienceMember}
-        onImportMembers={importAudienceMembers}
-        onInviteAdmin={inviteAudienceAdmin}
+        onAddMembers={addAudienceMembers}
+        onAssignAdmin={assignAudienceAdmin}
       /> : null}
       {toast ? <DashboardToast tone={toast.tone} title={toast.title} description={toast.description} onClose={() => setToast(null)} /> : null}
     </section>
   );
 }
 
-function AudienceActions({
-  audience,
-  darkMode,
-  busy,
-  onView,
-  onEdit,
-  onArchive,
-}: {
+function AudienceActions({ audience, busy, onView, onEdit, onArchive }: {
   audience: WorkspaceAudience;
   darkMode: boolean;
   busy: boolean;
@@ -597,76 +663,9 @@ function AudienceActions({
   onEdit: () => void;
   onArchive: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node;
-      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    function handleScroll() {
-      setOpen(false);
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handleScroll, true);
-    window.addEventListener("resize", handleScroll);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("scroll", handleScroll, true);
-      window.removeEventListener("resize", handleScroll);
-    };
-  }, [open]);
-
-  function toggleMenu() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (rect) {
-      const menuHeight = audience.is_archived ? 88 : 128;
-      const menuWidth = 160;
-      const fitsBelow = rect.bottom + menuHeight + 8 <= window.innerHeight;
-      setMenuPosition({
-        top: fitsBelow ? rect.bottom + 6 : Math.max(8, rect.top - menuHeight - 6),
-        left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
-      });
-    }
-    setOpen(true);
-  }
-
-  return (
-    <div className="relative flex justify-end">
-      <button ref={buttonRef} type="button" disabled={busy} aria-haspopup="menu" aria-expanded={open} onClick={toggleMenu} className={cn("inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50", darkMode ? "border-slate-700" : "border-slate-200")}>
-        {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : "Manage"}<ChevronDown className="h-3.5 w-3.5" />
-      </button>
-      {open && typeof document !== "undefined" ? createPortal(
-        <div
-          ref={menuRef}
-          role="menu"
-          style={{ top: menuPosition.top, left: menuPosition.left }}
-          className={cn("fixed z-[1000] w-40 overflow-hidden rounded-xl border p-1 shadow-2xl", darkMode ? "border-slate-700 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900")}
-        >
-          <button role="menuitem" onClick={() => { setOpen(false); onView(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><Users className="h-4 w-4" />View audience</button>
-          <button role="menuitem" onClick={() => { setOpen(false); onEdit(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" />Edit details</button>
-          {!audience.is_archived ? <button role="menuitem" onClick={() => { setOpen(false); onArchive(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"><Archive className="h-4 w-4" />Archive</button> : null}
-        </div>,
-        document.body,
-      ) : null}
-    </div>
-  );
+  return <ActionMenu label={`Actions for ${audience.name}`} items={[
+    { label: "View audience", onSelect: onView },
+    { label: "Edit details", disabled: busy, onSelect: onEdit },
+    ...(!audience.is_archived ? [{ label: "Archive audience", disabled: busy, destructive: true, onSelect: onArchive }] : []),
+  ]} />;
 }

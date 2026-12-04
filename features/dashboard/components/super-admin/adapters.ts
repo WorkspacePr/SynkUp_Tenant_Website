@@ -192,6 +192,7 @@ function formatSessionTime(timestamp: string) {
 
 function mapSessions(data: SuperAdminDashboardResponse): SessionRow[] {
   return data.sessions.map((session) => ({
+    id: session.session_id,
     title: session.name,
     meta: `${session.audience_name}   ${session.unit_name}`,
     time: formatSessionTime(session.start_time),

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,11 +11,12 @@ import {
   MoreVertical,
   Shuffle,
   UserCog,
-  Users,
   X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { SearchField } from "@/components/ui/SearchField";
 import { Card } from "@/components/ui/Card";
 import { Checkbox } from "@/components/ui/Checkbox";
 import {
@@ -122,13 +122,15 @@ function UnitCompletionState({
   title,
   description,
   preview,
-  managementHref = "/dashboard/units",
+  onClose,
+  onViewUnit,
 }: {
   darkMode: boolean;
   title: string;
   description: string;
   preview: UnitSuccessPreview;
-  managementHref?: string;
+  onClose: () => void;
+  onViewUnit?: (id: number) => void;
 }) {
   return (
     <div className="mx-auto w-full max-w-120">
@@ -222,8 +224,9 @@ function UnitCompletionState({
       </Card>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Link
-          href={managementHref}
+        <button
+          type="button"
+          onClick={onClose}
           className={cn(
             "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold transition",
             darkMode
@@ -233,14 +236,15 @@ function UnitCompletionState({
         >
           <ArrowLeft className="h-4 w-4" />
           Back To Unit Management
-        </Link>
-        <Link
-          href={preview.id > 0 ? `/dashboard/units/${preview.id}` : managementHref}
+        </button>
+        <button
+          type="button"
+          onClick={() => { onClose(); if (preview.id > 0) onViewUnit?.(preview.id); }}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_18px_34px_-24px_rgba(13,148,136,0.9)] transition hover:bg-[#0b857b]"
         >
           View Unit Details
           <ArrowRight className="h-4 w-4" />
-        </Link>
+        </button>
       </div>
     </div>
   );
@@ -250,6 +254,7 @@ export function MoveUsersModal({
   darkMode,
   open,
   onClose,
+  onViewUnit,
   unit,
   availableUnits = [],
 }: MoveUsersModalProps) {
@@ -337,13 +342,14 @@ export function MoveUsersModal({
                 Back To Unit
               </Button>
               {destinationUnit ? (
-                <Link
-                  href={`/dashboard/units/${destinationUnit.id}`}
+                <button
+                  type="button"
+                  onClick={() => { const id = destinationUnit.id; handleClose(); onViewUnit?.(id); }}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_18px_34px_-24px_rgba(13,148,136,0.9)] transition hover:bg-[#0b857b]"
                 >
                   View Destination Unit
                   <ArrowRight className="h-4 w-4" />
-                </Link>
+                </button>
               ) : null}
             </div>
           </div>
@@ -500,6 +506,7 @@ export function CreateUnitModal({
   darkMode,
   open,
   onClose,
+  onViewUnit,
   planLimitReached = false,
   existingUnitNames = [],
   unitTypeOptions = UNIT_TYPES.map((type) => ({ label: type, value: type })),
@@ -622,6 +629,8 @@ export function CreateUnitModal({
       >
         {successPreview ? (
           <UnitCompletionState
+            onClose={handleClose}
+            onViewUnit={onViewUnit}
             darkMode={darkMode}
             title={successVariant === "draft" ? "Unit Draft Saved Successfully" : "Unit Created Successfully"}
             description={
@@ -667,13 +676,12 @@ export function CreateUnitModal({
 
         <div className="mt-6 grid gap-5 md:grid-cols-2">
           <Field label="Unit Name" required>
-            <input
+            <Input controlSize="dashboard"
               value={unitName}
               onChange={(event) => {
                 setUnitName(event.target.value);
                 setShowDuplicateError(false);
               }}
-              className={inputClassName(darkMode)}
               placeholder="Legacy Campus"
             />
             {showDuplicateError ? (
@@ -713,50 +721,43 @@ export function CreateUnitModal({
                 darkMode={darkMode}
               />
             ) : (
-              <input
+              <Input controlSize="dashboard"
                 value={country}
                 onChange={(event) => setCountry(event.target.value)}
-                className={inputClassName(darkMode)}
                 placeholder="Nigeria"
               />
             )}
           </Field>
 
           <Field label="State / Region">
-            <input
+            <Input controlSize="dashboard"
               value={stateRegion}
               onChange={(event) => setStateRegion(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="Edo State"
             />
           </Field>
 
           <Field label="City">
-            <input
+            <Input controlSize="dashboard"
               value={city}
               onChange={(event) => setCity(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="Benin City"
             />
           </Field>
 
           <Field label="Location Detail">
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
-              <input
+              <Input controlSize="dashboard"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                className={cn(inputClassName(darkMode), "pl-10")}
                 placeholder="Campus, building, or address detail"
+                suffix={<MapPin className="h-4 w-4 text-muted-foreground" />}
               />
-            </div>
           </Field>
 
           <Field label="Optional Code / Short Name">
-            <input
+            <Input controlSize="dashboard"
               value={shortCode}
               onChange={(event) => setShortCode(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="LEG-CMP"
             />
           </Field>
@@ -911,6 +912,7 @@ export function EditUnitModal({
   darkMode,
   open,
   onClose,
+  onViewUnit,
   unit,
   existingUnitNames = [],
   unitTypeOptions = UNIT_TYPES.map((type) => ({ label: type, value: type })),
@@ -1035,6 +1037,8 @@ export function EditUnitModal({
       >
         {successPreview ? (
           <UnitCompletionState
+            onClose={handleClose}
+            onViewUnit={onViewUnit}
             darkMode={darkMode}
             title="Unit Updated Successfully"
             description={`Your changes to "${successPreview.name}" have been saved successfully.`}
@@ -1068,13 +1072,12 @@ export function EditUnitModal({
 
         <div className="mt-6 grid gap-5 md:grid-cols-2">
           <Field label="Unit Name" required>
-            <input
+            <Input controlSize="dashboard"
               value={unitName}
               onChange={(event) => {
                 setUnitName(event.target.value);
                 setShowDuplicateError(false);
               }}
-              className={inputClassName(darkMode)}
               placeholder="Legacy Campus"
             />
             {showDuplicateError ? (
@@ -1114,50 +1117,43 @@ export function EditUnitModal({
                 darkMode={darkMode}
               />
             ) : (
-              <input
+              <Input controlSize="dashboard"
                 value={country}
                 onChange={(event) => setCountry(event.target.value)}
-                className={inputClassName(darkMode)}
                 placeholder="Nigeria"
               />
             )}
           </Field>
 
           <Field label="State / Region">
-            <input
+            <Input controlSize="dashboard"
               value={stateRegion}
               onChange={(event) => setStateRegion(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="Edo State"
             />
           </Field>
 
           <Field label="City">
-            <input
+            <Input controlSize="dashboard"
               value={city}
               onChange={(event) => setCity(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="Benin City"
             />
           </Field>
 
           <Field label="Location Detail">
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-slate-400" />
-              <input
+              <Input controlSize="dashboard"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                className={cn(inputClassName(darkMode), "pl-10")}
                 placeholder="Campus, building, or address detail"
+                suffix={<MapPin className="h-4 w-4 text-muted-foreground" />}
               />
-            </div>
           </Field>
 
           <Field label="Optional Code / Short Name">
-            <input
+            <Input controlSize="dashboard"
               value={shortCode}
               onChange={(event) => setShortCode(event.target.value)}
-              className={inputClassName(darkMode)}
               placeholder="LEG-CMP"
             />
           </Field>
@@ -1747,10 +1743,9 @@ export function AssignAdminModal({
           ) : null}
 
           <Field label="Search existing admin / user" required>
-            <input
+            <SearchField
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className={inputClassName(darkMode)}
+              onChange={setQuery}
               placeholder="Search by name or email"
             />
           </Field>

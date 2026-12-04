@@ -2130,6 +2130,7 @@ export const roleConfigs: Record<RoleKey, RoleConfig> = {
         active: true,
       },
       // { label: "Audience", icon: <UserSquare2 className="h-4 w-4" /> },
+      { label: "Users", icon: <Users className="h-4 w-4" /> },
       { label: "Sessions", icon: <CalendarClock className="h-4 w-4" /> },
       { label: "Attendance", icon: <CheckCircle2 className="h-4 w-4" /> },
       // { label: "Disputes", icon: <ShieldAlert className="h-4 w-4" /> },
