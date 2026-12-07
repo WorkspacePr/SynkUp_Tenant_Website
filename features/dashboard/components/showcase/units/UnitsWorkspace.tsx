@@ -377,17 +377,12 @@ export function UnitsWorkspace({
           name: admin.name,
           email: admin.email,
           role:
-          admin.role === "Lead Unit Admin" ||
-          admin.role === "Unit Admin" ||
-          admin.role === "Read-Only Admin"
-            ? admin.role
-            : "Unit Admin",
+          admin.role.toLowerCase().replaceAll("_", " ").includes("lead") ? "Lead Unit Admin"
+            : admin.role.toLowerCase().replaceAll("_", " ").includes("read") ? "Read-Only Admin"
+              : "Unit Admin",
         status:
-          admin.status === "Active" ||
-          admin.status === "Inactive" ||
-          admin.status === "Pending"
-            ? admin.status
-            : "Active",
+          admin.status.toLowerCase() === "inactive" ? "Inactive"
+            : admin.status.toLowerCase() === "pending" ? "Pending" : "Active",
         lastActive: admin.last_active,
       })),
     );
@@ -553,7 +548,7 @@ export function UnitsWorkspace({
         setDetailAudiences({ unitId, items: result.data.results.filter((audience) => audience.unit === unitId).map((audience) => ({
           name: audience.name,
           admin: "—",
-          totalUsers: formatCount(audience.member_count ?? audience.expected_member_count ?? 0),
+          totalUsers: audience.member_count === undefined ? "—" : formatCount(audience.member_count),
           status: audience.is_archived ? "ARCHIVED" : audience.is_active ? "ACTIVE" : "INACTIVE",
         })) });
       }

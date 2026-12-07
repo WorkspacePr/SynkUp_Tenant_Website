@@ -46,7 +46,9 @@ export function DashboardSessionGuard({
       lastVerificationAtRef.current = now;
 
       const currentRoute = buildCurrentRoute(pathname, searchParams);
-      const accessToken = await getValidOnboardingAccessToken();
+      const accessToken = await getValidOnboardingAccessToken({
+        allowExpiredOnTransientFailure: hasVerifiedSession,
+      });
 
       if (!accessToken) {
         redirectToTenantSignIn(currentRoute);
@@ -98,7 +100,7 @@ export function DashboardSessionGuard({
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, hasVerifiedSession]);
 
   // Check access synchronously when navigating. The asynchronous token refresh
   // remains silent after the first verified page, so route changes do not

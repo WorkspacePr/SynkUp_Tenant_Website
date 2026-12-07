@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/ui/DataTable";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
+import { TablePagination } from "@/components/ui/TablePagination";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -77,6 +78,12 @@ export function SubscriptionWorkspace({
   const [invoiceResults, setInvoiceResults] = useState<SubscriptionInvoice[]>(
     [],
   );
+  const [invoicePageNumber, setInvoicePageNumber] = useState(1);
+  const [invoiceRetryPage, setInvoiceRetryPage] = useState(1);
+  const [invoiceCount, setInvoiceCount] = useState(0);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const invoiceRequest = useRef(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
     null,
   );
@@ -118,7 +125,11 @@ export function SubscriptionWorkspace({
       } else setOverviewError(subscription.message);
       setOverviewLoaded(true);
       if (planCatalog.success) setCatalog(planCatalog.data.results);
-      if (invoicePage.success) setInvoiceResults(invoicePage.data.results);
+      if (invoicePage.success) {
+        setInvoiceResults(invoicePage.data.results);
+        setInvoiceCount(invoicePage.data.count);
+      } else setInvoiceError(invoicePage.message);
+      setInvoicesLoading(false);
       if (payment.success) setPaymentMethod(payment.data.payment_method);
     }
     void loadSubscription();
@@ -126,6 +137,21 @@ export function SubscriptionWorkspace({
       active = false;
     };
   }, []);
+
+  async function changeInvoicePage(nextPage: number) {
+    const request = ++invoiceRequest.current;
+    setInvoiceRetryPage(nextPage);
+    setInvoicesLoading(true);
+    setInvoiceError(null);
+    const result = await getSubscriptionInvoices(nextPage);
+    if (request !== invoiceRequest.current) return;
+    if (result.success) {
+      setInvoiceResults(result.data.results);
+      setInvoiceCount(result.data.count);
+      setInvoicePageNumber(nextPage);
+    } else setInvoiceError(result.message);
+    setInvoicesLoading(false);
+  }
 
   async function checkPaymentMethodSetup(id: string) {
     if (setupChecking.current) return;
@@ -186,7 +212,14 @@ export function SubscriptionWorkspace({
     if (result.data.status === "pending") { setVerification("pending"); return; }
     const refreshed = await Promise.all([getTenantSubscription(), getSubscriptionInvoices(), getPaymentMethod()]);
     if (refreshed[0].success) setOverview(refreshed[0].data);
-    if (refreshed[1].success) setInvoiceResults(refreshed[1].data.results);
+    if (refreshed[1].success) {
+      invoiceRequest.current++;
+      setInvoiceResults(refreshed[1].data.results);
+      setInvoiceCount(refreshed[1].data.count);
+      setInvoicePageNumber(1);
+      setInvoiceError(null);
+      setInvoicesLoading(false);
+    }
     if (refreshed[2].success) setPaymentMethod(refreshed[2].data.payment_method);
     window.dispatchEvent(new Event("synkup:subscription-updated"));
     setVerification("success");
@@ -447,7 +480,7 @@ export function SubscriptionWorkspace({
               </tr>
             </thead>
             <tbody>
-              {usedInvoices.map((invoice) => (
+              {!invoicesLoading && usedInvoices.map((invoice) => (
                 <tr
                   key={invoice.id}
                   className={cn(
@@ -485,10 +518,13 @@ export function SubscriptionWorkspace({
                   </td>
                 </tr>
               ))}
-              {usedInvoices.length === 0 ? <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">No invoices are available for this tenant.</td></tr> : null}
+              {invoicesLoading ? <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-slate-500">Loading invoices.</td></tr> : null}
+              {!invoicesLoading && invoiceError ? <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-rose-600 dark:text-rose-300"><div role="alert">{invoiceError}</div><Button variant="outline" className="mt-3" onClick={() => void changeInvoicePage(invoiceRetryPage)}>Try again</Button></td></tr> : null}
+              {!invoicesLoading && !invoiceError && usedInvoices.length === 0 ? <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">No invoices are available for this tenant.</td></tr> : null}
             </tbody>
           </DataTable>
         </div>
+        {!invoicesLoading && !invoiceError && invoiceCount > 0 ? <TablePagination page={invoicePageNumber} pageSize={10} total={invoiceCount} onPageChange={(nextPage) => void changeInvoicePage(nextPage)} /> : null}
       </DataTablePanel>
 
       {planPickerMode ? (

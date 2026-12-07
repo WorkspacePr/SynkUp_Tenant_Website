@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { DataTablePanel } from "@/components/ui/DataTablePanel";
+import { SideDrawer } from "@/components/ui/SideDrawer";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { TablePagination } from "@/components/ui/TablePagination";
 import {
@@ -2776,42 +2777,8 @@ function UserDetailDrawer({
 
   return (
     <>
-    <div
-      className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm"
-      onMouseDown={onClose}
-    >
-      <aside
-        className={cn(
-          "scrollbar-subtle ml-auto flex h-full w-full max-w-[680px] flex-col overflow-y-auto border-l shadow-2xl",
-          darkMode
-            ? "border-slate-700 bg-slate-900 text-white"
-            : "border-slate-200 bg-white text-slate-950",
-        )}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <SideDrawer title="User profile" description="Account, access and attendance" onClose={onClose} darkMode={darkMode}>
         <div className="flex-1 p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              aria-label="Close user details"
-              onClick={onClose}
-              className={cn(
-                "inline-flex h-10 w-10 items-center justify-center rounded-xl",
-                darkMode
-                  ? "bg-slate-800 text-white"
-                  : "bg-slate-100 text-slate-700",
-              )}
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="User actions"
-              className="rounded-xl p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <MoreVertical className="h-5 w-5" />
-            </button>
-          </div>
 
           <div className="mt-3 text-center">
             <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-slate-200 bg-linear-to-br from-[#4827ff] to-[#0ea5e9] text-2xl font-bold text-white shadow-sm dark:border-slate-700">
@@ -3145,8 +3112,7 @@ function UserDetailDrawer({
                 : "Reactivate"}
           </Button>
         </div>
-      </aside>
-    </div>
+    </SideDrawer>
     {auditLogsOpen ? (
       <UserAuditLogsModal
         user={user}

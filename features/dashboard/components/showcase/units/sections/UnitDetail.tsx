@@ -205,7 +205,7 @@ export function UnitDetail({
 
   const audienceAdminOptions: FilterOption[] = [
     { label: "All admins", value: "all" },
-    ...Array.from(new Set(audiences.map((audience) => audience.admin))).map(
+    ...Array.from(new Set(audiences.map((audience) => audience.admin).filter((admin) => admin !== "-" && admin !== "—"))).map(
       (admin) => ({
         label: admin,
         value: admin,
@@ -233,23 +233,9 @@ export function UnitDetail({
 
   const audienceSegments: FilterSegment[] = [
     { label: "All", value: "all", count: audiences.length },
-    {
-      label: "Live",
-      value: "live",
-      count: audiences.filter((audience) => audience.status === "LIVE").length,
-    },
-    {
-      label: "Review",
-      value: "review",
-      count: audiences.filter((audience) => audience.status === "REVIEW")
-        .length,
-    },
-    {
-      label: "Flagged",
-      value: "flagged",
-      count: audiences.filter((audience) => audience.status === "FLAGGED")
-        .length,
-    },
+    { label: "Active", value: "active", count: audiences.filter((audience) => audience.status === "ACTIVE").length },
+    { label: "Inactive", value: "inactive", count: audiences.filter((audience) => audience.status === "INACTIVE").length },
+    { label: "Archived", value: "archived", count: audiences.filter((audience) => audience.status === "ARCHIVED").length },
   ];
 
   if (loading) {

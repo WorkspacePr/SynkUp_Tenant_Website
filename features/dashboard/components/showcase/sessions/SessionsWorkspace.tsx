@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SideDrawer } from "@/components/ui/SideDrawer";
+import { Input } from "@/components/ui/Input";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -115,35 +117,16 @@ function EmptySessions({ filtered, darkMode, onClear }: { filtered: boolean; dar
 
 function SessionDetails({ session, darkMode, onClose, onViewAttendance }: { session: TenantAttendanceSession; darkMode: boolean; onClose: () => void; onViewAttendance: () => void }) {
   const scheduled = formatSessionDate(session.scheduled_start_at);
-  const drawerRef = useRef<HTMLElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key !== "Tab" || !drawerRef.current) return;
-      const focusable = Array.from(drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled])'));
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => { document.removeEventListener("keydown", handleKeyDown); previouslyFocused?.focus(); };
-  }, [onClose]);
-  return <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm" onMouseDown={onClose}>
-    <aside ref={drawerRef} role="dialog" aria-modal="true" aria-labelledby="session-details-title" className={cn("ml-auto h-full w-full max-w-xl overflow-y-auto border-l p-6 shadow-2xl", darkMode ? "border-slate-800 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-900")} onMouseDown={(event) => event.stopPropagation()}>
-      <div className="flex items-start justify-between gap-4"><div><div className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Session details</div><h2 id="session-details-title" className="mt-2 text-2xl font-semibold">{session.name}</h2></div><button ref={closeRef} type="button" onClick={onClose} aria-label="Close session details" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800"><X className="h-5 w-5" /></button></div>
+  return <SideDrawer title="Session details" description={session.name} onClose={onClose} darkMode={darkMode}>
+    <div className="p-5 sm:p-6">
       <div className="mt-6"><StatusPill status={session.status} /></div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {[['Unit', session.unit.name], ['Audience', session.audience.name], ['Date', scheduled.date], ['Time', scheduled.time], ['Attendance', `${session.present}/${session.eligible}`], ['Late allowance', `${session.late_allowance_minutes} minutes`]].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-1 font-semibold">{value}</div></div>)}
       </div>
       <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">Created by {session.created_by.display_name}. {session.flags ? `${session.flags} attendance record${session.flags === 1 ? " is" : "s are"} flagged for review.` : "No attendance records are currently flagged."}</div>
       {session.actions.view_attendance ? <Button size="dashboard" className="mt-6 w-full" onClick={onViewAttendance}><Eye className="h-4 w-4" />View attendance records</Button> : null}
-    </aside>
-  </div>;
+    </div>
+  </SideDrawer>;
 }
 
 function CreateSessionDialog({ darkMode, audiences, saving, error, onClose, onSubmit }: {
@@ -159,17 +142,16 @@ function CreateSessionDialog({ darkMode, audiences, saving, error, onClose, onSu
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [lateAllowance, setLateAllowance] = useState("15");
-  const inputClass = "mt-1.5 h-11 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-ring/30";
   const valid = name.trim() && audienceId && start && end && new Date(end) > new Date(start);
   return <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm" onMouseDown={onClose}>
     <Card className={cn("w-full max-w-2xl rounded-3xl border p-6", darkMode ? "border-slate-700 bg-slate-950 text-white" : "border-slate-200 bg-white")} onMouseDown={(event) => event.stopPropagation()}>
       <div className="flex items-start justify-between gap-4"><div><h2 className="text-2xl font-semibold">Create session</h2><p className="mt-1 text-sm text-muted-foreground">Schedule attendance for one of your assigned audiences.</p></div><button type="button" onClick={onClose} aria-label="Close create session" className="grid h-11 w-11 place-items-center rounded-xl bg-muted text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-5 w-5" /></button></div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <label className="sm:col-span-2"><span className="text-sm font-semibold">Session name</span><input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="e.g. CSC 401 - Week 6 Lecture" /></label>
+        <label className="sm:col-span-2"><span className="mb-1.5 block text-sm font-semibold">Session name</span><Input controlSize="dashboard" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. CSC 401 - Week 6 Lecture" /></label>
         <label className="sm:col-span-2"><span className="text-sm font-semibold">Audience</span><Select value={audienceId} onChange={setAudienceId} options={audiences.map((audience) => ({ label: audience.name, value: String(audience.id) }))} placeholder="Select an audience" className="mt-1.5" variant="dashboard" aria-label="Audience" /></label>
-        <label><span className="text-sm font-semibold">Starts</span><input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} /></label>
-        <label><span className="text-sm font-semibold">Ends</span><input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} /></label>
-        <label><span className="text-sm font-semibold">Late allowance (minutes)</span><input type="number" min="0" max="120" value={lateAllowance} onChange={(e) => setLateAllowance(e.target.value)} className={inputClass} /></label>
+        <label><span className="mb-1.5 block text-sm font-semibold">Starts</span><Input controlSize="dashboard" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        <label><span className="mb-1.5 block text-sm font-semibold">Ends</span><Input controlSize="dashboard" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+        <label><span className="mb-1.5 block text-sm font-semibold">Late allowance (minutes)</span><Input controlSize="dashboard" type="number" min="0" max="120" value={lateAllowance} onChange={(e) => setLateAllowance(e.target.value)} /></label>
       </div>
       {error ? <p className="mt-4 text-sm text-rose-600 dark:text-rose-300">{error}</p> : null}
       <div className="mt-6 flex flex-wrap justify-end gap-3"><Button size="dashboard" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button><Button size="dashboard" disabled={!valid || saving} onClick={() => onSubmit({ name: name.trim(), audienceId: Number(audienceId), start, end, lateAllowance: Number(lateAllowance) || 0 })}>{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{saving ? "Creating..." : "Create session"}</Button></div>

@@ -364,7 +364,9 @@ function requestAccessTokenRefresh() {
   return refreshAccessTokenRequest;
 }
 
-export async function getValidOnboardingAccessToken() {
+export async function getValidOnboardingAccessToken(options?: {
+  allowExpiredOnTransientFailure?: boolean;
+}) {
   if (!isBrowser()) {
     return null;
   }
@@ -399,7 +401,10 @@ export async function getValidOnboardingAccessToken() {
 
   // Keep the current page mounted during a temporary refresh outage. An
   // authentication rejection removes the refresh token and still signs out.
-  if (readPersistentSessionValue(ONBOARDING_REFRESH_TOKEN_STORAGE_KEY)) {
+  if (
+    options?.allowExpiredOnTransientFailure &&
+    readPersistentSessionValue(ONBOARDING_REFRESH_TOKEN_STORAGE_KEY)
+  ) {
     touchPersistentSession();
     return accessToken;
   }

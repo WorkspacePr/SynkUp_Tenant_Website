@@ -5,8 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   FileDown,
   Grid2X2,
   List,
@@ -187,14 +185,11 @@ function SessionDetailDialog({
                     <td className="px-4 py-4 font-semibold">{record.user_name}</td><td className="px-4 py-4 text-slate-500 dark:text-slate-400">{record.member_id || "—"}</td><td className="px-4 py-4">{record.check_in_time ? formatDateTime(record.check_in_time).time : "—"}</td>
                     <td className="px-4 py-4"><span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", record.status === "Present" ? "bg-emerald-50 text-emerald-700" : record.status === "Late" ? "bg-sky-50 text-sky-700" : record.status === "Flagged" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600")}>{record.status}</span></td><td className="px-4 py-4">{record.method || "—"}</td><td className="px-4 py-4 text-slate-500 dark:text-slate-400">{record.notes || "—"}</td>
                   </tr>)}
-                  {!loading && attendance?.results.length === 0 ? <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-500">No attendance records are available for this session.</td></tr> : null}
+                  {!loading && !error && attendance?.results.length === 0 ? <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-500">No attendance records are available for this session.</td></tr> : null}
                 </tbody>
               </DataTable>
             </div>
-            {attendance ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-              <span>Showing {attendance.count === 0 ? 0 : (page - 1) * attendance.page_size + 1}–{Math.min(page * attendance.page_size, attendance.count)} of {attendance.count} eligible members</span>
-              <div className="flex gap-2"><button type="button" disabled={!attendance.previous} onClick={() => setPage((current) => current - 1)} aria-label="Previous attendance page" className="rounded-lg bg-slate-100 p-2 disabled:opacity-40 dark:bg-slate-800"><ChevronLeft className="h-4 w-4" /></button><button type="button" disabled={!attendance.next} onClick={() => setPage((current) => current + 1)} aria-label="Next attendance page" className="rounded-lg bg-slate-100 p-2 disabled:opacity-40 dark:bg-slate-800"><ChevronRight className="h-4 w-4" /></button></div>
-            </div> : null}
+            {!loading && attendance ? <TablePagination page={page} pageSize={attendance.page_size} total={attendance.count} onPageChange={setPage} /> : null}
           </DataTablePanel>
           <div className="mt-5 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" /> Results are scoped to your organisation and role.</div>
         </div>

@@ -836,7 +836,9 @@ export function AdminStatusPill({ status }: { status: AssignedUnitAdmin["status"
 
 export function AudienceStatusPill({ status }: { status: string }) {
   const classes =
-    status === "FLAGGED"
+    status === "ARCHIVED" || status === "INACTIVE"
+      ? "bg-muted text-muted-foreground"
+      : status === "FLAGGED"
       ? "bg-[#fff1cc] text-[#b45309]"
       : status === "REVIEW"
         ? "bg-[#dbeafe] text-[#2563eb]"
