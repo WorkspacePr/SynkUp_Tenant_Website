@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Circle, Clock3, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Circle, Clock3, ShieldAlert } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
@@ -15,15 +15,6 @@ function activityToneIcon(tone: ActivityItem["tone"]) {
   }[tone];
 }
 
-function activityToneClass(tone: ActivityItem["tone"]) {
-  return {
-    success: "text-success",
-    warning: "text-warning",
-    info: "text-primary",
-    neutral: "text-muted-foreground",
-  }[tone];
-}
-
 export function RecentActivity({
   darkMode,
   items,
@@ -33,6 +24,7 @@ export function RecentActivity({
   items: ActivityItem[];
   state?: DashboardWidgetState;
 }) {
+  const visibleItems = items.slice(0, 5);
   const stateContent = renderWidgetState({
     darkMode,
     state,
@@ -72,22 +64,14 @@ export function RecentActivity({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold">Recent Activity</h3>
-          <p className={cn("mt-1 text-sm", darkMode ? "text-slate-400" : "text-slate-400")}>
-            A quick timeline of what changed across the organisation.
+          <p className="mt-1 text-sm text-muted-foreground">
+            The five most recent updates in your scope.
           </p>
         </div>
-
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
-        >
-          View All Activity
-          <ArrowRight className="h-4 w-4" />
-        </button>
       </div>
 
       <div className="mt-5 space-y-0">
-        {items.map((item, index) => {
+        {visibleItems.map((item, index) => {
           const Icon = activityToneIcon(item.tone);
 
           return (
@@ -109,7 +93,7 @@ export function RecentActivity({
                 >
                   <Icon className="h-4 w-4" />
                 </div>
-                {index < items.length - 1 ? (
+                {index < visibleItems.length - 1 ? (
                   <div
                     className={cn(
                       "mt-2 h-full min-h-10 w-px",

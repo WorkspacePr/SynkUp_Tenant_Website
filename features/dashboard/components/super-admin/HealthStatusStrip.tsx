@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
@@ -45,13 +45,6 @@ export function HealthStatusStrip({
             <div className="mt-1 text-sm text-muted-foreground">{strip.summary}</div>
           </div>
         </div>
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
-        >
-          {strip.actionLabel}
-          <ArrowRight className="h-4 w-4" />
-        </button>
       </div>
     </Card>
   );

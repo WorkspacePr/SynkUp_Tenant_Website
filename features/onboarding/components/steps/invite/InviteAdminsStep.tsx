@@ -90,8 +90,8 @@ export function InviteAdminsStep({
 
   return (
     <div className="mx-auto grid max-w-280 gap-5 lg:grid-cols-[1fr_0.56fr]">
-      <section className="rounded-[0.45rem] border border-border bg-card p-8 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)] lg:p-10">
-        <h2 className="text-[2.55rem] font-bold tracking-[-0.06em] text-secondary">
+      <section className="rounded-[0.45rem] border border-border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
+        <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
           Invite admins
         </h2>
         <p className="mt-2 max-w-136 text-base leading-6 text-secondary/75">
@@ -201,7 +201,7 @@ export function InviteAdminsStep({
           </Button>
         </div>
 
-        <div className="mt-10 rounded-[0.35rem] border border-border bg-[#f7fafc] p-5">
+        <div className="mt-10 rounded-2xl border border-border bg-[#f7fafc] p-5">
           <div className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
             Invite Queue
           </div>
@@ -211,7 +211,7 @@ export function InviteAdminsStep({
               {existingInvites.map((invite, index) => (
                 <div
                   key={invite.invite_id}
-                  className="grid gap-4 rounded-[0.35rem] border border-border px-4 py-4 sm:grid-cols-[1fr_0.92fr_auto]"
+                  className="grid gap-4 rounded-2xl border border-border px-4 py-4 sm:grid-cols-[1fr_0.92fr_auto]"
                 >
                   <div className="flex flex-col gap-1">
                     <Label htmlFor={`queueInviteEmail-${invite.invite_id}`}>
@@ -269,13 +269,13 @@ export function InviteAdminsStep({
               ))}
             </div>
           ) : (
-            <div className="mt-4 rounded-[0.35rem] border border-dashed border-border px-4 py-6 text-sm text-secondary/65">
+            <div className="mt-4 rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-secondary/65">
               No invited admins yet.
             </div>
           )}
         </div>
 
-        <div className="mt-8 flex items-center gap-3 rounded-[0.35rem] bg-[#ebf8f8] px-4 py-4 text-base text-secondary/82">
+        <div className="mt-8 flex items-center gap-3 rounded-2xl bg-[#ebf8f8] px-4 py-4 text-base text-secondary/82">
           <InfoCircleIcon className="h-6 w-6 text-primary" />
           <span>You can invite more admins later from Team Settings.</span>
         </div>
@@ -335,7 +335,7 @@ export function InviteAdminsStep({
         </div>
 
         <div className="relative overflow-hidden rounded-[0.45rem] border border-border bg-[linear-gradient(180deg,#97a3b2,#6c7a8f)] p-4 shadow-[0_18px_44px_-36px_rgba(15,23,42,0.28)]">
-          <div className="h-38 rounded-[0.35rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))]" />
+          <div className="h-38 rounded-2xl bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))]" />
           <div className="pointer-events-none absolute inset-x-6 bottom-6 text-xs leading-5 text-white/90">
             Collaboration is the core of SynkUp&apos;s technical mastery.
           </div>

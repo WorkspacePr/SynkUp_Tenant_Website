@@ -30,12 +30,12 @@ export function ReviewDetailsStep({
 
   return (
     <div className="mx-auto max-w-245">
-      <section className="rounded-[0.35rem] border border-border bg-card p-8 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)] lg:p-10">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
         <div className="max-w-130">
           <div className="inline-flex rounded-full bg-[#dff0ee] px-4 py-1 text-xs font-bold uppercase tracking-[0.16em] text-primary">
             Final Review
           </div>
-          <h2 className="mt-5 text-[3rem] font-bold tracking-[-0.06em] text-secondary">
+          <h2 className="mt-5 text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
             Review workspace details
           </h2>
           <p className="mt-3 text-base leading-6 text-secondary/75">
@@ -44,7 +44,7 @@ export function ReviewDetailsStep({
         </div>
 
         {isLoading ? (
-          <div className="mt-8 rounded-[0.35rem] border border-border bg-[#fbfdff] p-5 text-sm font-semibold text-secondary/70">
+          <div className="mt-8 rounded-2xl border border-border bg-[#fbfdff] p-5 text-sm font-semibold text-secondary/70">
             Loading review details...
           </div>
         ) : null}
@@ -146,7 +146,7 @@ function ReviewCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[0.35rem] border border-border bg-[#fbfdff] p-5">
+    <div className="rounded-2xl border border-border bg-[#fbfdff] p-5">
       <div className="text-base font-bold text-secondary">{title}</div>
       <div className="mt-4 space-y-3">{children}</div>
     </div>

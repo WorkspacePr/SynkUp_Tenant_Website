@@ -4,25 +4,25 @@ export const SIGN_IN_STORY_CONTENT: Record<SignInStage, StoryContent> = {
   organization: {
     title: "Welcome to your \n workspace.",
     description:
-      "Experience technical precision and uncompromising security. Log in to your organization's dedicated environment.",
-    footer: "Enterprise Grade Encryption",
+      "Find your organisation's workspace, then sign in with your admin account.",
+    footer: "Your organisation workspace",
   },
   credentials: {
     title: "Secure Access.",
     description:
-      "Enterprise-grade authentication powered by SynkUp's architectural precision. Protecting your organization's core data with zero-trust protocols.",
-    footer: "Logical Architect Security Layer v4.2",
+      "Use the email address and password linked to your administrator account.",
+    footer: "Administrator sign in",
   },
   verify: {
     title: "Verify Your Identity",
     description:
-      "To maintain a 'Logical Architect' standard of data integrity, we require a multi-factor authentication for administrative access. This ensures that your organization's hierarchy and sensitive configurations remain protected under top-tier encryption standards.",
-    footer: "Logical Architect Security Layer v4.2",
+      "Enter the code sent to your email to finish signing in.",
+    footer: "Account verification",
   },
   "password-expired": {
     title: "Protect Your Access.",
     description:
-      "Administrator passwords are renewed every 30 days to reduce long-lived credential risk. Your workspace remains locked until you create a new password through a secure, time-limited link.",
-    footer: "30-Day Administrator Password Policy",
+      "Reset your password to regain access to your workspace.",
+    footer: "Password reset",
   },
 };

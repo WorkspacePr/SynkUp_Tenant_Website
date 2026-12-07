@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
 
@@ -72,14 +72,14 @@ export function UnitSessionWorkspace({
             Active and upcoming sessions that need unit-level visibility.
           </p>
         </div>
-        <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+        <Link href="/dashboard/sessions?view=unit" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
           View All Sessions
           <ArrowRight className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
 
       <div className="mt-5 grid gap-4 xl:grid-cols-2">
-        {sessions.map((session) => {
+        {sessions.slice(0, 5).map((session) => {
           const progress = session.total > 0 ? Math.min(100, Math.round((session.checkedIn / session.total) * 100)) : 0;
 
           return (
@@ -92,9 +92,9 @@ export function UnitSessionWorkspace({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-base font-semibold">{session.audienceName}</div>
+                  <div className="text-base font-semibold">{session.sessionName}</div>
                   <div className={cn("mt-1 text-sm", darkMode ? "text-slate-300" : "text-slate-500")}>
-                    {session.startTime} - {session.endTime}
+                    {session.audienceName} · {session.startTime} - {session.endTime}
                   </div>
                 </div>
                 <span className={cn("rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em]", statusClass(session.status))}>
@@ -115,13 +115,13 @@ export function UnitSessionWorkspace({
               </div>
 
               <div className={cn("mt-4 text-sm", darkMode ? "text-slate-300" : "text-slate-500")}>
-                Audience Admin: <span className={cn("font-medium", darkMode ? "text-white" : "text-slate-800")}>{session.audienceAdmin}</span>
+                Unit: <span className={cn("font-medium", darkMode ? "text-white" : "text-slate-800")}>{session.unitName}</span>
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                <Button className="min-h-11 rounded-lg px-4 py-2.5 text-sm">Open Session</Button>
-                <button
-                  type="button"
+                <Link href={`/dashboard/sessions?view=unit&sessionId=${encodeURIComponent(session.id)}`} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">View session</Link>
+                <Link
+                  href={`/dashboard/attendance?view=unit&sessionId=${encodeURIComponent(session.id)}`}
                   className={cn(
                     "inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold transition",
                     darkMode
@@ -130,7 +130,7 @@ export function UnitSessionWorkspace({
                   )}
                 >
                   View Attendance
-                </button>
+                </Link>
               </div>
             </div>
           );

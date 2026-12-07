@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/utils";
@@ -15,7 +15,6 @@ export function AudienceDashboardHeader({
   organisationName,
   currentDate,
   statusMessage,
-  primaryActionLabel,
   audienceOptions,
   onAudienceChange,
   selectorState = "default",
@@ -27,7 +26,6 @@ export function AudienceDashboardHeader({
   organisationName: string;
   currentDate: string;
   statusMessage: string;
-  primaryActionLabel: string;
   audienceOptions: SelectOption[];
   onAudienceChange: (value: string) => void;
   selectorState?: DashboardWidgetState;
@@ -80,7 +78,7 @@ export function AudienceDashboardHeader({
                 selectorWidget
               ) : (
                 <Select
-                  value={`Audience: ${audienceName}`}
+                  value={audienceOptions.find((option) => option.label === audienceName || option.label === `Audience: ${audienceName}`)?.value ?? ""}
                   options={audienceOptions}
                   onChange={onAudienceChange}
                   placeholder="Select assigned audience"
@@ -104,7 +102,7 @@ export function AudienceDashboardHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <Button className="min-h-12 rounded-full px-5 py-3 text-sm">{primaryActionLabel}</Button>
+          <Link href="/dashboard/sessions?view=audience" className="inline-flex min-h-12 items-center rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">Manage sessions</Link>
         </div>
       </div>
     </div>

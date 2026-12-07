@@ -72,10 +72,8 @@ export function AuthExperienceShell({
             {children}
           </div>
 
-          <footer className="flex flex-wrap gap-4 pt-6 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-secondary/70">
-            <span>&copy; 2024 Architect Logic</span>
-            <span>Privacy</span>
-            <span>Terms</span>
+          <footer className="flex flex-wrap gap-4 pt-6 text-xs text-muted-foreground">
+            <span>&copy; {new Date().getFullYear()} SynkUp</span>
           </footer>
         </div>
       </section>

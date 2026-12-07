@@ -11,7 +11,6 @@ import {
   PlanUsageActions,
   TableFilterBar,
   UnitsEmptyState,
-  UnitsOverviewSkeleton,
 } from "../shared";
 import type { OverviewMetric, UnitSummary } from "../types";
 import { InlineStateCard } from "./InlineStateCard";
@@ -22,6 +21,7 @@ import { UnitsPageHeader } from "./UnitsPageHeader";
 export function UnitsOverview({
   darkMode,
   onOpenCreateUnit,
+  canCreateUnits = true,
   unitUsageText,
   planLimitReached,
   gridUnits = [],
@@ -47,6 +47,7 @@ export function UnitsOverview({
 }: {
   darkMode: boolean;
   onOpenCreateUnit: () => void;
+  canCreateUnits?: boolean;
   unitUsageText: string;
   planLimitReached: boolean;
   gridUnits?: UnitSummary[];
@@ -70,7 +71,7 @@ export function UnitsOverview({
   onOpenUnit?: (unit: UnitSummary) => void;
   metrics?: OverviewMetric[];
 }) {
-  const [view, setView] = useState<"table" | "grid">("grid");
+  const [view, setView] = useState<"table" | "grid">("table");
   const [statusFilter, setStatusFilter] = useState("all");
   const [segment, setSegment] = useState("all");
 
@@ -109,7 +110,7 @@ export function UnitsOverview({
         darkMode={darkMode}
         title="Units"
         description="Manage your organisation's units and audiences"
-        actionSlot={
+        actionSlot={canCreateUnits ? (
           <PlanUsageActions
             darkMode={darkMode}
             unitUsageText={unitUsageText}
@@ -117,25 +118,21 @@ export function UnitsOverview({
             onCreateUnit={onOpenCreateUnit}
             loading={loading}
           />
-        }
+        ) : null}
       />
 
-      {loading ? (
-        <MetricGridSkeleton darkMode={darkMode} />
-      ) : (
-        <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />
-      )}
+      {loading ? <MetricGridSkeleton darkMode={darkMode} /> : <MetricGridInternal darkMode={darkMode} metrics={metrics ?? []} />}
 
-      {error ? (
+      {!loading && error && tableUnits.length === 0 ? (
         <InlineStateCard darkMode={darkMode} title="Unable to load units" body={error} />
-      ) : loading ? (
-        <UnitsOverviewSkeleton darkMode={darkMode} />
-      ) : tableUnits.length === 0 ? (
+      ) : !loading && tableUnits.length === 0 && !tableError ? (
         <UnitsEmptyState
           darkMode={darkMode}
           title="No units created yet"
-          body="Your organisation does not have any units yet. Create one to start assigning admins, grouping audiences, and tracking activity from the dashboard."
-          onAction={onOpenCreateUnit}
+          body={canCreateUnits
+            ? "Your organisation does not have any units yet. Create one to start assigning admins, grouping audiences, and tracking activity from the dashboard."
+            : "No unit is currently assigned to your account. Contact a Super Admin to request access."}
+          onAction={canCreateUnits ? onOpenCreateUnit : undefined}
         />
       ) : (
         <>
@@ -229,7 +226,7 @@ export function UnitsOverview({
               onSegmentChange={setSegment}
             />
 
-            {view === "grid" ? (
+            {view === "grid" && !loading ? (
               <>
                 {gridUnitsByPage.length === 0 ? (
                   <div className="px-6 py-12 text-center text-sm text-slate-500">
@@ -261,9 +258,10 @@ export function UnitsOverview({
               </>
             ) : (
               <UnitTablePanel
+                onOpenUnit={onOpenUnit}
                 darkMode={darkMode}
                 units={tableUnits}
-                tableLoading={tableLoading}
+                tableLoading={tableLoading || loading}
                 error={tableError}
                 query={query}
                 onQueryChange={onQueryChange}

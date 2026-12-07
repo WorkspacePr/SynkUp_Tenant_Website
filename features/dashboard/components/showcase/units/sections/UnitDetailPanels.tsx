@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { DataTable } from "@/components/ui/DataTable";
+import { TablePagination } from "@/components/ui/TablePagination";
 import {
   ArrowRight,
   TriangleAlert,
@@ -10,15 +13,14 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DataTablePanel } from "@/components/ui/DataTablePanel";
 import { cn } from "@/utils";
 import {
   AdminStatusPill,
   AlertStatePill,
   AudienceStatusPill,
   AvatarSeed,
-  PaginationControl,
   RolePill,
-  RowActionsMenu,
   SummaryBadge,
   TableFilterBar,
   UnitAdminsTableSkeleton,
@@ -214,13 +216,15 @@ export function AssignedAdminsSection({
   onAdminSegmentChange: (value: string) => void;
   onAssignAdmin: () => void;
 }) {
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredAssignedAdmins.length / pageSize)));
+  const visibleAdmins = filteredAssignedAdmins.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   return (
-    <Card
+    <DataTablePanel
+      darkMode={darkMode}
       className={cn(
-        "mt-5 overflow-hidden rounded-[22px] border",
-        darkMode
-          ? "border-slate-800 bg-slate-900 text-white"
-          : "border-slate-100 bg-white",
+        "mt-5",
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
@@ -276,39 +280,31 @@ export function AssignedAdminsSection({
         {assignedAdminsLoading ? (
           <UnitAdminsTableSkeleton darkMode={darkMode} />
         ) : (
-          <table className="min-w-full text-left text-sm">
-            <thead
-              className={cn(
-                "text-[11px] font-bold uppercase tracking-[0.08em]",
-                darkMode
-                  ? "bg-slate-800 text-slate-300"
-                  : "bg-[#eef2f6] text-slate-500",
-              )}
-            >
+          <DataTable darkMode={darkMode} minWidthClassName="min-w-[620px]">
+            <thead>
               <tr>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Last Active</th>
-                <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
               {assignedAdminsError ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#dc2626]">
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-[#dc2626]">
                     {assignedAdminsError}
                   </td>
                 </tr>
               ) : filteredAssignedAdmins.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
-                    No assigned unit admins found for this unit.
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                    {assignedAdmins.length ? "No admins match these filters." : "No assigned unit admins found for this unit."}
                   </td>
                 </tr>
               ) : (
-                filteredAssignedAdmins.map((admin) => (
+                visibleAdmins.map((admin) => (
                   <tr
                     key={`${admin.email}-${admin.role}`}
                     className={cn(
@@ -330,33 +326,16 @@ export function AssignedAdminsSection({
                       <AdminStatusPill status={admin.status} />
                     </td>
                     <td className="px-4 py-5 text-slate-500">{admin.lastActive}</td>
-                    <td className="px-4 py-5">
-                      <RowActionsMenu
-                        darkMode={darkMode}
-                        label="Admin Actions"
-                        actions={[
-                          "Change lead admin",
-                          "Remove from unit",
-                          "View activity",
-                          "Reassign ownership",
-                        ]}
-                      />
-                    </td>
                   </tr>
                 ))
               )}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </div>
 
-      <PaginationControl
-        darkMode={darkMode}
-        summary={`Showing ${filteredAssignedAdmins.length} of ${assignedAdmins.length} assigned admins`}
-        items={[1, 2, 3, "...", 8]}
-        activePage={1}
-      />
-    </Card>
+      {assignedAdminsError ? null : <TablePagination page={currentPage} pageSize={pageSize} total={filteredAssignedAdmins.length} onPageChange={setPage} />}
+    </DataTablePanel>
   );
 }
 
@@ -385,14 +364,16 @@ export function AudiencesSection({
   audienceSegment: string;
   onAudienceSegmentChange: (value: string) => void;
 }) {
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredAudiences.length / pageSize)));
+  const visibleAudiences = filteredAudiences.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   return (
-    <Card
+    <DataTablePanel
+      darkMode={darkMode}
       id="unit-audiences-section"
       className={cn(
-        "mt-5 overflow-hidden rounded-[22px] border",
-        darkMode
-          ? "border-slate-800 bg-slate-900 text-white"
-          : "border-slate-100 bg-white",
+        "mt-5",
       )}
     >
       <div className="px-5 py-4">
@@ -413,7 +394,7 @@ export function AudiencesSection({
         searchPlaceholder="Search audience or admin"
         searchValue={audienceSearch}
         onSearchChange={onAudienceSearchChange}
-        selects={[
+        selects={audienceAdminOptions.length > 1 ? [
           {
             label: "Admin",
             value: audienceAdminFilter,
@@ -421,32 +402,24 @@ export function AudiencesSection({
             options: audienceAdminOptions,
             className: "min-w-44",
           },
-        ]}
+        ] : []}
         segments={audienceSegments}
         activeSegment={audienceSegment}
         onSegmentChange={onAudienceSegmentChange}
       />
 
       <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
-          <thead
-            className={cn(
-              "text-[11px] font-bold uppercase tracking-[0.08em]",
-              darkMode
-                ? "bg-slate-800 text-slate-300"
-                : "bg-[#eef2f6] text-slate-500",
-            )}
-          >
+        <DataTable darkMode={darkMode} minWidthClassName="min-w-[520px]">
+          <thead>
             <tr>
               <th className="px-4 py-3">Audiences</th>
               <th className="px-4 py-3">Admin</th>
               <th className="px-4 py-3">Total Users</th>
               <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {filteredAudiences.map((audience) => (
+            {visibleAudiences.length === 0 ? <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">{audiences.length ? "No audiences match these filters." : "No audiences in this unit yet."}</td></tr> : visibleAudiences.map((audience) => (
               <tr
                 key={audience.name}
                 className={cn(
@@ -465,27 +438,14 @@ export function AudiencesSection({
                 <td className="px-4 py-5">
                   <AudienceStatusPill status={audience.status} />
                 </td>
-                <td className="px-4 py-5">
-                  <button
-                    type="button"
-                    className="text-xs font-bold text-[#16a394]"
-                  >
-                    VIEW
-                  </button>
-                </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
 
-      <PaginationControl
-        darkMode={darkMode}
-        summary={`Showing ${filteredAudiences.length} of ${audiences.length} audiences`}
-        items={[1, 2, 3, "...", 29]}
-        activePage={5}
-      />
-    </Card>
+      <TablePagination page={currentPage} pageSize={pageSize} total={filteredAudiences.length} onPageChange={setPage} />
+    </DataTablePanel>
   );
 }
 

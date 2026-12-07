@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import { cn } from "@/utils";
 
 import { renderWidgetState } from "@/features/dashboard/components/super-admin/DashboardStates";
@@ -80,17 +80,17 @@ export function TodayAudienceSessions({
             Active, upcoming, and recently completed sessions for this audience.
           </p>
         </div>
-        <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+        <Link href="/dashboard/sessions?view=audience" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
           View all sessions
           <ArrowRight className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
 
       <div className="mt-5 space-y-3">
         {sessions.filter((session) => session.status !== "archived").slice(0, 4).map((session) => {
           const progress =
             session.expectedCount && session.expectedCount > 0
-              ? Math.round((session.checkedInCount / session.expectedCount) * 100)
+              ? Math.min(100, Math.round((session.checkedInCount / session.expectedCount) * 100))
               : 0;
 
           return (
@@ -127,9 +127,9 @@ export function TodayAudienceSessions({
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                <Button className="min-h-11 rounded-lg px-4 py-2.5 text-sm">View Session</Button>
-                <button
-                  type="button"
+                <Link href={`/dashboard/sessions?view=audience&sessionId=${encodeURIComponent(session.id)}`} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">View session</Link>
+                <Link
+                  href={`/dashboard/attendance?view=audience&sessionId=${encodeURIComponent(session.id)}`}
                   className={cn(
                     "inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold transition",
                     darkMode
@@ -138,7 +138,7 @@ export function TodayAudienceSessions({
                   )}
                 >
                   View Attendance
-                </button>
+                </Link>
               </div>
             </div>
           );

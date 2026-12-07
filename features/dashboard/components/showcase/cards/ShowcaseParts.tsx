@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   ChevronDown,
   Command,
   Clock3,
@@ -17,6 +16,7 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Select";
 import { cn } from "@/utils";
 
 import type {
@@ -148,90 +148,19 @@ export function CompactSelect({
   disabled?: boolean;
   ariaLabel?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const selected = options.find((option) => option.value === value);
-
-  useEffect(() => {
-    function handlePointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, []);
-
   return (
-    <div ref={containerRef} className={cn("relative", className)}>
-      <button
-        type="button"
-        aria-label={ariaLabel}
-        disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
-        className={cn(
-          "inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-full border px-3 text-sm font-semibold shadow-sm transition",
-          darkMode
-            ? "border-slate-700 bg-slate-900 text-white"
-            : "border-slate-200 bg-white text-slate-700",
-          buttonClassName,
-          disabled && "cursor-not-allowed opacity-60",
-        )}
-      >
-        <span className="truncate capitalize">
-          {(selected?.label ?? value).replaceAll("_", " ")}
-        </span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 shrink-0 transition-transform",
-            darkMode ? "text-slate-500" : "text-slate-400",
-            open && "rotate-180",
-          )}
-        />
-      </button>
-
-      {open ? (
-        <div
-          className={cn(
-            "scrollbar-dashboard absolute right-0 z-30 mt-2 max-h-64 min-w-full overflow-x-hidden overflow-y-auto rounded-2xl border p-2 shadow-[0_24px_48px_-28px_rgba(15,23,42,0.42)]",
-            darkMode
-              ? "border-slate-700 bg-slate-900"
-              : "border-slate-200 bg-white",
-          )}
-        >
-          {options.map((option) => {
-            const isSelected = option.value === value;
-
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition",
-                  isSelected
-                    ? darkMode
-                      ? "bg-[#113c39] text-[#67d6cf]"
-                      : "bg-[#edf9f8] text-[#16a394]"
-                    : darkMode
-                      ? "text-slate-200 hover:bg-slate-800"
-                      : "text-slate-700 hover:bg-slate-50",
-                )}
-              >
-                <span className="truncate">{option.label}</span>
-                {isSelected ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16a394]" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
+    <Select
+      value={value}
+      options={options}
+      onChange={onChange}
+      className={className}
+      buttonClassName={cn("rounded-full", buttonClassName)}
+      darkMode={darkMode}
+      disabled={disabled}
+      variant="compact"
+      align="end"
+      aria-label={ariaLabel}
+    />
   );
 }
 
@@ -1936,14 +1865,15 @@ export function TrendCard({
   darkMode,
   heights,
   role,
+  labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 }: {
   title: string;
   subtitle: string;
   darkMode: boolean;
   heights: number[];
   role: RoleKey;
+  labels?: string[];
 }) {
-  const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const chartHeight = 220;
   const barWidth = 72;
   const gap = 12;
@@ -2016,7 +1946,7 @@ export function TrendCard({
 
             return (
               <rect
-                key={`${labels[index]}-${height}`}
+                key={`${labels[index] ?? index}-${height}`}
                 x={x}
                 y={y}
                 width={barWidth}
@@ -2129,9 +2059,7 @@ export function SessionCard({
           ) : null}
         </div>
 
-        <Button className="min-h-11 rounded-lg px-5 py-3 text-sm">
-          {config.sessionAction}
-        </Button>
+        <Link href={`/dashboard/sessions?view=${role}`} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">View sessions</Link>
       </div>
 
       {role === "unit" || role === "audience" ? (
@@ -2150,7 +2078,7 @@ export function SessionCard({
             )}
           >
             <span>Session Name</span>
-            <span>Audii</span>
+            <span>Audience</span>
             <span>Time</span>
             <span>
               {role === "audience" ? "Present/Total" : "Registered Users"}
@@ -2226,7 +2154,7 @@ export function SessionCard({
                 </div>
 
                 <div className="mt-4 flex items-center gap-3">
-                  <span className="font-semibold text-[#15a59d]">VIEW</span>
+                  <Link href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`} className="font-semibold text-primary">View</Link>
                   {role === "audience" && session.actionLabel ? (
                     <span
                       className={cn(
@@ -2277,7 +2205,7 @@ export function SessionCard({
                 </SessionBadge>
               </span>
               <div className="hidden items-center gap-3 md:flex">
-                <span className="font-semibold text-[#15a59d]">VIEW</span>
+                <Link href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`} className="font-semibold text-primary">View</Link>
                 {role === "audience" && session.actionLabel ? (
                   <span
                     className={cn(
@@ -2325,17 +2253,17 @@ export function SessionCard({
                 <SessionBadge tone={session.badgeTone}>
                   {session.badge}
                 </SessionBadge>
-                <button
-                  type="button"
+                <Link
+                  href={`/dashboard/sessions?view=${role}${session.id ? `&sessionId=${encodeURIComponent(session.id)}` : ""}`}
                   className={cn(
-                    "rounded-xl border px-5 py-2 text-sm",
+                    "inline-flex rounded-xl border px-5 py-2 text-sm",
                     darkMode
                       ? "border-slate-700 text-slate-200"
                       : "border-slate-200 text-slate-500",
                   )}
                 >
                   View
-                </button>
+                </Link>
               </div>
             </div>
           ))}
@@ -2848,9 +2776,13 @@ export function AudienceLivePanel({
 export function AudienceLivePanelMatch({
   panel,
   darkMode,
+  sessionHref,
+  attendanceHref,
 }: {
   panel: NonNullable<RoleConfig["audienceLivePanel"]>;
   darkMode: boolean;
+  sessionHref?: string;
+  attendanceHref?: string;
 }) {
   return (
     <Card
@@ -2929,8 +2861,8 @@ export function AudienceLivePanelMatch({
         </div>
 
         <div className="flex w-full max-w-64 flex-col gap-4">
-          <button
-            type="button"
+          <Link
+            href={sessionHref ?? "/dashboard/sessions?view=audience"}
             className={cn(
               "rounded-2xl px-6 py-4 text-lg font-semibold",
               darkMode
@@ -2939,18 +2871,18 @@ export function AudienceLivePanelMatch({
             )}
           >
             {panel.primaryAction}
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
+            href={attendanceHref ?? "/dashboard/attendance?view=audience"}
             className={cn(
               "rounded-2xl border-2 px-6 py-4 text-lg font-semibold",
               darkMode
-                ? "border-[#ff8e8e] bg-[#2a1618] text-[#ff9d9d]"
-                : "border-[#ff7d7d] text-[#ff4444]",
+                ? "border-white/40 text-white"
+                : "border-slate-600 text-slate-700",
             )}
           >
             {panel.secondaryAction}
-          </button>
+          </Link>
         </div>
       </div>
     </Card>
