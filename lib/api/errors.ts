@@ -48,6 +48,11 @@ function collectFieldErrors(value: unknown, path = ""): string[] {
  */
 export function formatApiError(payload: unknown, fallback: string) {
   if (!isRecord(payload)) return fallback;
+  const subscriptionCodes = new Set(["trial_expired", "subscription_expired", "plan_limit_reached", "feature_not_in_plan"]);
+  const subscriptionCode = cleanText(payload.code);
+  if (subscriptionCode && subscriptionCodes.has(subscriptionCode) && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("synkup:subscription-denied", { detail: { code: subscriptionCode } }));
+  }
 
   const primary =
     cleanText(payload.message) ??

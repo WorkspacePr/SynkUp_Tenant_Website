@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
-import { FormError } from "@/components/ui/FormError";
 import { Label } from "@/components/ui/Label";
 import { cn } from "@/utils";
 
@@ -41,19 +40,22 @@ export function OrganizationStage({
         >
           <input
             id="organization-subdomain"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="organization"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "organization-error" : "organization-help"}
             value={subdomain}
             onChange={(event) => onSubdomainChange(event.target.value)}
             placeholder="yourorg"
             className="h-full flex-1 bg-transparent px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-          <span className="mr-2 rounded-[0.9rem] bg-[#edf3f3] px-3 py-2 text-xs text-secondary/75">
+          <span className="mr-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
             .synkup.app
           </span>
         </div>
-        <FormError
-          message={error}
-          className="flex items-start gap-2 text-[0.72rem] leading-5"
-        />
+        {error ? <p id="organization-error" role="alert" className="text-sm text-destructive">{error}</p> : <p id="organization-help" className="text-xs text-muted-foreground">Use the workspace address your organisation gave you.</p>}
       </div>
 
       <Button
@@ -66,15 +68,7 @@ export function OrganizationStage({
         <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
       </Button>
 
-      <p className="text-center text-sm text-secondary/70">
-        Don&apos;t know your subdomain?{" "}
-        <a
-          className="font-medium text-primary underline-offset-4 hover:underline"
-          href="#"
-        >
-          Contact Support
-        </a>
-      </p>
+      <p className="text-center text-sm text-muted-foreground">Don&apos;t know the address? Ask your organisation administrator for your workspace link.</p>
     </form>
   );
 }

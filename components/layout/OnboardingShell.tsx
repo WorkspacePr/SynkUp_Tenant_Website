@@ -1,5 +1,4 @@
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { BellIcon, CircleHelpIcon } from "@/components/ui/OnboardingIcons";
 
 interface OnboardingShellProps {
   children: React.ReactNode;
@@ -15,25 +14,7 @@ export function OnboardingShell({ children }: OnboardingShellProps) {
             imageClassName="h-9 w-9"
             labelClassName="text-primary"
           />
-          <div className="hidden items-center gap-8 text-sm text-secondary/85 sm:flex">
-            <button type="button" className="transition hover:text-secondary">
-              Support
-            </button>
-            <button type="button" className="transition hover:text-secondary">
-              Documentation
-            </button>
-          </div>
-          <div className="flex items-center gap-3 text-secondary/85">
-            <button type="button" className="rounded-full p-1.5 transition hover:bg-muted">
-              <CircleHelpIcon className="h-6 w-6" />
-            </button>
-            <button type="button" className="rounded-full p-1.5 transition hover:bg-muted">
-              <BellIcon className="h-6 w-6" />
-            </button>
-            <div className="flex px-2 py-1.5 items-center justify-center rounded-full bg-[linear-gradient(135deg,#f0b39d,#7d8da5)] text-sm font-bold text-white">
-              AT
-            </div>
-          </div>
+          <span className="text-sm font-medium text-muted-foreground">Workspace setup</span>
         </header>
         <div className="flex-1 bg-background px-4 py-8 sm:px-6 lg:px-10 lg:py-10 xl:px-12">
           {children}
@@ -43,12 +24,7 @@ export function OnboardingShell({ children }: OnboardingShellProps) {
             imageClassName="h-7 w-7"
             labelClassName="text-base text-primary"
           />
-          <div>&copy; 2026 SynkUp. Admin Panel v1.0</div>
-          <div className="hidden gap-5 sm:flex">
-            <span>Privacy Policy</span>
-            <span>Terms of Service</span>
-            <span>Status</span>
-          </div>
+          <div>&copy; {new Date().getFullYear()} SynkUp</div>
         </footer>
       </div>
     </main>

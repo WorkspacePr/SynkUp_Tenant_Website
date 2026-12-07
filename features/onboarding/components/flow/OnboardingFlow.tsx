@@ -9,6 +9,7 @@ import { OnboardingShell } from "@/components/layout/OnboardingShell";
 import { CompletionStep } from "@/features/onboarding/components/steps/completion/CompletionStep";
 import {
   CreationAdminStep,
+  CreationPlanStep,
   CreationOrganisationStep,
   CreationReviewStep,
   CreationShell,
@@ -31,6 +32,7 @@ import {
   ONBOARDING_STATE_STORAGE_KEY,
   buildTenantSignInUrl,
   readTenantLoginContext,
+  storeAuthenticatedRoute,
   storeOnboardingTokens,
   storeTenantLoginContext,
 } from "@/lib/auth/tenant-session";
@@ -39,6 +41,7 @@ import { defaultValues, taskStepMap, type WorkspaceTaskId } from "./config";
 import {
   mapBackendStepToCurrentStep,
   mapCompletedTasks,
+  isWorkspaceChecklistComplete,
   resolveSelectValue,
   resolveWelcomeResumeTask,
 } from "./helpers";
@@ -98,6 +101,7 @@ export function OnboardingFlow({
   );
   const [creationStep, setCreationStep] =
     useState<CreationStepId>("organisation");
+  const [creationBillingCycle, setCreationBillingCycle] = useState<"monthly" | "annual">("monthly");
   const [currentStep, setCurrentStep] = useState<OnboardingStepId>("welcome");
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [hasRestoredStoredState, setHasRestoredStoredState] = useState(false);
@@ -484,6 +488,21 @@ export function OnboardingFlow({
         return;
       }
 
+      if (mode === "workspace" && isWorkspaceChecklistComplete(result.data)) {
+        const context = readTenantLoginContext();
+        const dashboardRoute = context?.dashboardRole
+          ? `/dashboard?role=${context.dashboardRole}`
+          : "/dashboard";
+        storeTenantLoginContext({
+          onboardingStatus: "completed",
+          onboardingCurrentStep: "complete",
+          onboardingLaunched: true,
+        });
+        storeAuthenticatedRoute(dashboardRoute);
+        router.replace(dashboardRoute);
+        return;
+      }
+
       setWorkspaceOrganizationName(result.data.organization_name);
       setCompletedTasks(mapCompletedTasks(result.data));
       if (!forceWorkspaceWelcome) {
@@ -494,7 +513,7 @@ export function OnboardingFlow({
     return () => {
       cancelled = true;
     };
-  }, [forceWorkspaceWelcome, organizationId, phase]);
+  }, [forceWorkspaceWelcome, mode, organizationId, phase, router]);
 
   useEffect(() => {
     if (effectiveCurrentStep !== "complete" || !organizationId) {
@@ -935,7 +954,7 @@ export function OnboardingFlow({
           return;
         }
         setVerificationToken(result.verificationToken);
-        setCreationStep("review");
+        setCreationStep("plan");
         return;
       }
     } finally {
@@ -1645,6 +1664,8 @@ export function OnboardingFlow({
             isResending={isResendingCode}
           />
         );
+      case "plan":
+        return <CreationPlanStep value={values.planId} onChange={(plan) => setValue("planId", plan)} billingCycle={creationBillingCycle} onBillingCycleChange={setCreationBillingCycle} onContinue={() => setCreationStep("review")} />;
       case "review":
         return (
           <CreationReviewStep
@@ -1867,7 +1888,7 @@ export function OnboardingFlow({
         {globalError ? (
           <FormError className="mt-5" message={globalError} />
         ) : null}
-        {creationStep !== "verify" && creationStep !== "review" ? (
+        {creationStep !== "verify" && creationStep !== "review" && creationStep !== "plan" ? (
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             {creationStep !== "organisation" ? (
               <Button

@@ -40,9 +40,9 @@ export function CompletionStep({
 
   return (
     <div className="mx-auto grid max-w-245 items-start gap-8 lg:grid-cols-[0.8fr_0.36fr]">
-      <section className="rounded-[0.35rem] border border-border bg-card p-8 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)] lg:p-10">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
         <div className="max-w-104">
-          <h2 className="text-[3rem] font-bold tracking-[-0.06em] text-secondary">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
             {isLaunched
               ? "Your SynkUp workspace is live"
               : "Your SynkUp workspace is ready"}
@@ -54,7 +54,7 @@ export function CompletionStep({
           </p>
         </div>
 
-        <div className="mt-8 rounded-[0.35rem] border border-border p-5">
+        <div className="mt-8 rounded-2xl border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-base font-bold text-secondary">Launch Checklist</div>
             {checklist ? (
@@ -87,7 +87,7 @@ export function CompletionStep({
         </div>
 
         {checklist?.blocking_issues.length ? (
-          <div className="mt-5 rounded-[0.35rem] border border-[#ffd9c2] bg-[#fff7f0] p-4">
+          <div className="mt-5 rounded-2xl border border-[#ffd9c2] bg-[#fff7f0] p-4">
             <div className="text-sm font-bold text-secondary">
               Things to fix before launch
             </div>
@@ -102,7 +102,7 @@ export function CompletionStep({
         ) : null}
 
         {checklist?.warnings.length ? (
-          <div className="mt-5 rounded-[0.35rem] border border-[#d7ecec] bg-[#f2fbfb] p-4">
+          <div className="mt-5 rounded-2xl border border-[#d7ecec] bg-[#f2fbfb] p-4">
             <div className="text-sm font-bold text-secondary">Warnings</div>
             <div className="mt-3 space-y-2">
               {checklist.warnings.map((warning) => (
@@ -140,7 +140,7 @@ export function CompletionStep({
       </section>
 
       <aside className="pt-10">
-        <div className="overflow-hidden rounded-[0.35rem] border border-border bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,0.35),transparent_28%),linear-gradient(160deg,#dbe8e9,#7c9fa4_36%,#314757)] p-5 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,0.35),transparent_28%),linear-gradient(160deg,#dbe8e9,#7c9fa4_36%,#314757)] p-5 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)]">
           <div className="relative mx-auto mt-3 aspect-square max-w-48 overflow-hidden rounded-lg">
             <Image
               src="/images/onboarding/completion-illustration.png"

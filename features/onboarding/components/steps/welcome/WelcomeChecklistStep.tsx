@@ -64,10 +64,7 @@ export function WelcomeChecklistStep({
     },
   ];
 
-  const completionPercent = Math.max(
-    Math.round((completedTaskIds.length / tasks.length) * 100),
-    25,
-  );
+  const completionPercent = Math.round((completedTaskIds.length / tasks.length) * 100);
 
   return (
     <div className="mx-auto max-w-270">
@@ -75,7 +72,7 @@ export function WelcomeChecklistStep({
         <div className="inline-flex rounded-full bg-[#dff0ee] px-4 py-1 text-xs font-bold uppercase tracking-[0.16em] text-primary">
           Getting Started
         </div>
-        <h1 className="mt-6 text-[3rem] font-bold tracking-[-0.06em] text-secondary">
+        <h1 className="mt-6 text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
           {organizationName ? `Welcome to ${organizationName}` : "Welcome to SynkUp"}
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-base leading-6 text-secondary/75">
@@ -85,8 +82,8 @@ export function WelcomeChecklistStep({
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_15rem]">
-        <section className="overflow-hidden rounded-[0.45rem] border border-[#cad4d9] bg-card shadow-[0_18px_48px_-40px_rgba(15,23,42,0.28)]">
-          <div className="flex items-start justify-between gap-6 border-b border-[#d8e0e4] px-5 py-5 sm:px-6">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="flex items-start justify-between gap-6 border-b border-border px-5 py-5 sm:px-6">
             <div>
               <div className="text-[1.05rem] font-bold tracking-[-0.03em] text-secondary">
                 Setup Checklist
@@ -112,7 +109,7 @@ export function WelcomeChecklistStep({
                 <div
                   key={task.id}
                   className={cn(
-                    "flex items-center gap-4 border-b border-[#d8e0e4] px-5 py-5 last:border-b-0 sm:px-6",
+                    "flex flex-wrap items-center gap-4 border-b border-border px-5 py-5 last:border-b-0 sm:px-6",
                     isActive && "border-l-2 border-l-primary bg-[#f7fbff]",
                     isCompleted && "bg-[#f5fbf8]",
                   )}
@@ -153,7 +150,7 @@ export function WelcomeChecklistStep({
                     type="button"
                     onClick={() => onStartTask(task.id)}
                     className={cn(
-                      "min-w-20 shrink-0 rounded-[0.2rem] border px-5 py-2.5 text-sm font-medium transition",
+                    "min-w-20 shrink-0 rounded-xl border px-5 py-2.5 text-sm font-medium transition",
                       isCompleted
                         ? "border-primary bg-white text-primary hover:bg-[#f0faf7]"
                         : isActive
@@ -170,7 +167,7 @@ export function WelcomeChecklistStep({
         </section>
 
         <aside className="space-y-4">
-          <div className="relative overflow-hidden rounded-[0.45rem] bg-[linear-gradient(160deg,#15958b,#178c84)] px-5 py-5 text-white shadow-[0_18px_48px_-40px_rgba(15,23,42,0.35)]">
+          <div className="relative overflow-hidden rounded-2xl bg-primary px-5 py-5 text-primary-foreground shadow-sm">
             <div className="flex h-7 w-7 items-center justify-center text-white">
               <SparklesBoltIcon className="h-8 w-8" />
             </div>
@@ -178,20 +175,13 @@ export function WelcomeChecklistStep({
               Fast-track SynkUp
             </div>
             <p className="mt-2 max-w-48 text-sm leading-6 text-white/88">
-              Need to go live today? Follow our express guide for enterprise
-              integration.
+              Follow the checklist to set up your organisation, unit, admins, and audiences.
             </p>
-            <button
-              type="button"
-              className="mt-6 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-white underline decoration-white/45 underline-offset-3"
-            >
-              Read Setup Docs
-            </button>
             <div className="absolute -bottom-2 -right-2 h-18 w-18 rounded-full border-10 border-white/12" />
             <div className="absolute bottom-2 right-3 h-9 w-9 rounded-full border-[6px] border-white/12" />
           </div>
 
-          <div className="overflow-hidden rounded-[0.45rem] border border-[#cad4d9] shadow-[0_18px_48px_-40px_rgba(15,23,42,0.28)]">
+          <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
             <div className="relative aspect-square w-full">
               <Image
                 src="/images/onboarding/welcome-checklist-illustration.png"
@@ -205,7 +195,7 @@ export function WelcomeChecklistStep({
         </aside>
       </div>
 
-      <div className="mt-10 flex items-center justify-center gap-8">
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
         <Button type="button" className="rounded-md px-10 py-3" onClick={onContinue}>
           Continue Setup
           <ArrowRightIcon className="h-4 w-4" />

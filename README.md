@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SynkUp tenant website
 
-## Getting Started
+Next.js tenant administration interface for organization onboarding, users, units, audiences, sessions, attendance, reports, subscription, and account settings. Django serves the upstream API.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install Node.js and run `npm ci`.
+2. Create `.env.local` with `DJANGO_API_BASE=http://127.0.0.1:8000`. Use the actual Django origin if it differs. Do not include an `/api` suffix.
+3. Start the Django API and run `npm run dev` in this directory.
+4. Open `http://localhost:3000` and sign in with a tenant administrator account.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The Next.js `/api/...` routes forward requests to Django. Django must supply authentication, organization scoping, role checks, QR signing, and report generation. No real credentials belong in this repository.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Roles and scope
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | Dashboard access | Working scope |
+| --- | --- | --- |
+| Super Admin | All tenant sections | Organization |
+| Unit Admin | Dashboard, sessions, audiences, users, attendance, reports, settings | Assigned units |
+| Audience Admin | Dashboard, sessions, audiences, users, attendance, reports, settings | Assigned audiences |
 
-## Learn More
+The frontend hides or redirects unauthorized pages. Django must independently reject unauthorized API requests; a browser route check does not protect the data.
 
-To learn more about Next.js, take a look at the following resources:
+## Release checks
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Run `npm run typecheck`, `npm run lint`, and `npm run build`. Review all failures before release. Then use separate Super Admin, Unit Admin, Audience Admin, and member accounts in a test organization:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Sign in with OTP. Confirm the loading transition, refresh, sign out, and completed-onboarding redirect.
+2. Create an audience in a unit, add an existing member, and assign an eligible audience admin. Check that a member cannot be promoted implicitly by choosing them as an admin. Refresh and confirm the assignments persist.
+3. Create a session, schedule it, start it, view its rotating QR, end it early, and revisit its attendance. Verify status and action buttons after navigating away and back.
+4. For each admin, open permitted and forbidden pages directly, including `/dashboard/units?view=audience`. Request another unit's or audience's API resources by ID and verify Django rejects them. Repeat after switching accounts and refreshing.
+5. Generate organization, unit, and audience reports with the appropriate roles. Download a ready report and request a fresh copy after its link expires.
+6. Save a profile change, check empty and error states, and inspect the dashboard on a narrow mobile viewport.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+These checks require a running Django API and test accounts with distinct assignments. An API response, not the frontend's list filtering, is the final authority on scope.

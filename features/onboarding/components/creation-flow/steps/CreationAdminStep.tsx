@@ -67,6 +67,7 @@ export function CreationAdminStep({
           <Label htmlFor="firstName">First Name</Label>
           <Input
             id="firstName"
+            autoComplete="given-name"
             placeholder="John"
             error={Boolean(errors.firstName)}
             {...register("firstName")}
@@ -77,6 +78,7 @@ export function CreationAdminStep({
           <Label htmlFor="surname">Surname</Label>
           <Input
             id="surname"
+            autoComplete="family-name"
             placeholder="Doe"
             error={Boolean(errors.surname)}
             {...register("surname")}
@@ -89,6 +91,7 @@ export function CreationAdminStep({
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             placeholder="john.doe@gmail.com"
             error={Boolean(errors.email)}
             {...register("email")}
@@ -99,6 +102,7 @@ export function CreationAdminStep({
         <Label htmlFor="password">Password</Label>
         <Input
           id="password"
+          autoComplete="new-password"
           type={showPassword ? "text" : "password"}
           placeholder="************"
           error={Boolean(errors.password)}
@@ -171,6 +175,7 @@ export function CreationAdminStep({
         <Label htmlFor="confirmPassword">Confirm Password</Label>
         <Input
           id="confirmPassword"
+          autoComplete="new-password"
           type={showConfirmPassword ? "text" : "password"}
           placeholder="************"
           error={Boolean(errors.confirmPassword)}

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import {
   ClipboardList,
   Eye,
@@ -14,7 +13,6 @@ import {
   Users,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
 import {
@@ -29,21 +27,12 @@ import {
 } from "../shared";
 import type { UnitSummary } from "../types";
 
-type UnitCardAction =
-  | {
-      label: string;
-      icon: ReactNode;
-      href: string;
-      onClick?: never;
-      tone?: never;
-    }
-  | {
-      label: string;
-      icon: ReactNode;
-      onClick: () => void;
-      tone?: "danger";
-      href?: never;
-    };
+type UnitCardAction = {
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  tone?: "danger";
+};
 
 export function UnitCard({
   darkMode,
@@ -79,22 +68,22 @@ export function UnitCard({
     {
       label: "View Unit Audit",
       icon: <ClipboardList className="h-4 w-4" />,
-      href: `/dashboard/units/${unit.id}`,
+      onClick: () => onOpen?.(unit),
     },
     {
       label: "View Users in Unit",
       icon: <Users className="h-4 w-4" />,
-      href: `/dashboard/units/${unit.id}`,
+      onClick: () => onOpen?.(unit),
     },
     {
       label: "View Audiences",
       icon: <Eye className="h-4 w-4" />,
-      href: `/dashboard/units/${unit.id}`,
+      onClick: () => onOpen?.(unit),
     },
     {
       label: "Generate Unit Report",
       icon: <FileSpreadsheet className="h-4 w-4" />,
-      href: `/dashboard/units/${unit.id}`,
+      onClick: () => onOpen?.(unit),
     },
   ];
 
@@ -146,23 +135,7 @@ export function UnitCard({
                     : "border-slate-200 bg-white",
                 )}
               >
-                {actionItems.map((item) =>
-                  item.href ? (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      onClick={() => setActionMenuOpen(false)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition",
-                        darkMode
-                          ? "text-slate-200 hover:bg-slate-800"
-                          : "text-slate-700 hover:bg-slate-50",
-                      )}
-                    >
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </Link>
-                  ) : (
+                {actionItems.map((item) => (
                     <button
                       key={item.label}
                       type="button"
@@ -182,8 +155,7 @@ export function UnitCard({
                       {item.icon}
                       <span>{item.label}</span>
                     </button>
-                  ),
-                )}
+                ))}
               </div>
             ) : null}
           </div>
@@ -214,13 +186,13 @@ export function UnitCard({
         <div className="px-6 py-4">
           <div className="flex items-center justify-between gap-3">
             <div className="text-sm font-semibold">ASSIGNED ADMINS</div>
-            <Link
-              href={`/dashboard/units/${unit.id}`}
-              onClick={(event) => event.stopPropagation()}
+            <button
+              type="button"
+              onClick={(event) => { event.stopPropagation(); onOpen?.(unit); }}
               className="text-xs font-bold text-[#16a394]"
             >
               View Unit Audit
-            </Link>
+            </button>
           </div>
           <div className="mt-4 space-y-3">
             {unit.admins.map((admin) => (
@@ -264,25 +236,11 @@ export function UnitCard({
             </div>
           </div>
 
-          {/* <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link
-              href={`/dashboard/units/${unit.id}`}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-[0_18px_34px_-24px_rgba(13,148,136,0.9)] transition hover:bg-[#0b857b]"
-            >
-              View Unit
-            </Link>
-            <Button
-              variant="outline"
-              className="min-h-11 rounded-xl px-5 py-3 text-sm"
-              onClick={() => setEditUnitOpen(true)}
-            >
-              Edit Unit
-            </Button>
-          </div> */}
         </div>
       </Card>
 
       <EditUnitModal
+        onViewUnit={(id) => { setEditUnitOpen(false); if (id === unit.id) onOpen?.(unit); }}
         key={`card-edit-${unit.id}-${editUnitOpen ? "open" : "closed"}`}
         darkMode={darkMode}
         open={editUnitOpen}

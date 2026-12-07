@@ -48,9 +48,9 @@ export function UnitSetupStep({
 
   return (
     <div className="mx-auto grid max-w-270 gap-8 lg:grid-cols-[1fr_0.5fr]">
-      <section className="rounded-[0.35rem] border border-border bg-card p-8 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)] lg:p-10">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
         <div className="max-w-lg">
-          <h2 className="text-[2.55rem] font-bold tracking-[-0.06em] text-secondary">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
             Create your first unit
           </h2>
           <p className="mt-2 text-base leading-6 text-secondary/75">
@@ -158,7 +158,7 @@ export function UnitSetupStep({
         ].map((item) => (
           <div
             key={item.title}
-            className="relative overflow-hidden rounded-[0.35rem] border border-border bg-card p-4 pl-5 shadow-[0_16px_35px_-30px_rgba(15,23,42,0.35)]"
+            className="relative overflow-hidden rounded-2xl border border-border bg-card p-4 pl-5 shadow-[0_16px_35px_-30px_rgba(15,23,42,0.35)]"
           >
             <div className={cn("absolute inset-y-0 left-0 w-1", item.accent)} />
             <div className="flex items-start gap-3">

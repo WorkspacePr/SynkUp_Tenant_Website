@@ -13,27 +13,27 @@ export function InheritedDashboardEmptyState({
   kind,
   canCreate,
   hasUnits,
+  noAssignedUnit = false,
   onPrimaryAction,
-  onReturn,
 }: {
   darkMode: boolean;
   kind: EmptyStateKind;
   canCreate: boolean;
   hasUnits: boolean;
+  noAssignedUnit?: boolean;
   onPrimaryAction: () => void;
-  onReturn: () => void;
 }) {
   const isUnit = kind === "unit";
   const needsUnitFirst = !isUnit && !hasUnits;
   const title = isUnit
-    ? "No units have been created yet"
+    ? noAssignedUnit ? "No assigned unit" : "No units have been created yet"
     : needsUnitFirst
       ? "Create a unit before adding audiences"
       : "No audiences have been created yet";
   const description = isUnit
     ? canCreate
       ? "Create the first unit to begin assigning Unit Admins, organising audiences, and tracking attendance."
-      : "This organisation does not have a unit for you to manage yet. Contact a Super Admin when a unit is ready."
+      : noAssignedUnit ? "Your account has no assigned unit. Ask a Super Admin to assign one." : "This organisation does not have a unit for you to manage yet. Contact a Super Admin when a unit is ready."
     : needsUnitFirst
       ? "Audiences belong to a unit. Set up the organisation’s first unit before creating an audience."
       : canCreate
@@ -69,9 +69,6 @@ export function InheritedDashboardEmptyState({
               {primaryLabel}
             </Button>
           ) : null}
-          <Button variant={canCreate ? "outline" : "primary"} className="min-h-11 rounded-xl px-5 py-3" onClick={onReturn}>
-            Return to dashboard
-          </Button>
         </div>
       </div>
     </Card>

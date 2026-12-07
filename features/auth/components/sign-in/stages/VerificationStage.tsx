@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Fingerprint } from "lucide-react";
+import { ArrowLeft, ArrowRight, Fingerprint, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
@@ -11,6 +11,7 @@ interface VerificationStageProps {
   error: string;
   statusMessage: string;
   isSubmitting: boolean;
+  isFinalizing: boolean;
   isResending: boolean;
   onBack: () => void;
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -35,6 +36,7 @@ export function VerificationStage({
   error,
   statusMessage,
   isSubmitting,
+  isFinalizing,
   isResending,
   onBack,
   onChange,
@@ -45,9 +47,29 @@ export function VerificationStage({
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
 
+  if (isFinalizing) {
+    return (
+      <div
+        className="flex min-h-[420px] flex-col items-center justify-center px-6 text-center"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <LoaderCircle className="h-8 w-8 animate-spin" />
+        </div>
+        <h2 className="mt-6 text-2xl font-bold tracking-[-0.04em] text-secondary">
+          Code verified
+        </h2>
+        <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          Preparing your workspace and taking you to the dashboard...
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <form className="space-y-8 text-center" onSubmit={onSubmit}>
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6edf2] text-primary">
+    <form className="space-y-8 text-center" onSubmit={onSubmit} aria-busy={isSubmitting}>
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <Fingerprint className="h-5 w-5" strokeWidth={2} />
       </div>
       <div>
@@ -72,6 +94,9 @@ export function VerificationStage({
             pattern="[0-9]*"
             inputMode="numeric"
             autoComplete="one-time-code"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "signin-otp-error" : undefined}
+            disabled={isSubmitting}
             className="absolute inset-0 z-10 cursor-text opacity-0"
             aria-label="Verification code"
             onChange={(event) => {
@@ -103,7 +128,8 @@ export function VerificationStage({
           <button
             type="button"
             onClick={() => inputRef.current?.focus()}
-            className="flex justify-center gap-3"
+            disabled={isSubmitting}
+            className="flex justify-center gap-1.5 sm:gap-3"
           >
             {Array.from({ length: 6 }).map((_, index) => {
               const digit = value[index] ?? "";
@@ -113,7 +139,7 @@ export function VerificationStage({
                 <div
                   key={index}
                   className={cn(
-                    "flex h-15 w-12 items-center justify-center rounded-2xl border bg-[#f3f6ff] text-xl font-bold transition sm:h-13 sm:w-13",
+                    "flex h-12 w-10 items-center justify-center rounded-xl border bg-card text-xl font-bold transition sm:h-13 sm:w-13",
                     digit
                       ? "border-primary/25 text-primary"
                       : "border-border text-secondary",
@@ -126,19 +152,19 @@ export function VerificationStage({
             })}
           </button>
         </div>
-        <FormError message={error} className="text-center text-xs" />
+        <div id="signin-otp-error"><FormError message={error} className="text-center text-xs" /></div>
         {!error && statusMessage ? (
-          <p className="text-center text-xs text-primary">{statusMessage}</p>
+          <p className="text-center text-xs text-primary" role="status" aria-live="polite">{statusMessage}</p>
         ) : null}
       </div>
 
       <Button
         className="w-full gap-3"
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || value.length !== 6}
         loading={isSubmitting}
       >
-        Continue
+        {isSubmitting ? "Verifying code..." : "Continue"}
         <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
       </Button>
 
@@ -148,7 +174,7 @@ export function VerificationStage({
           <button
             type="button"
             onClick={onResend}
-            disabled={isResending}
+            disabled={isResending || isSubmitting}
             className="font-semibold text-primary disabled:cursor-not-allowed disabled:text-muted-foreground"
           >
             {isResending ? "Resending..." : "Resend code"}
@@ -159,7 +185,8 @@ export function VerificationStage({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center justify-center gap-2 text-sm text-secondary/80 transition hover:text-secondary"
+        disabled={isSubmitting}
+        className="inline-flex items-center justify-center gap-2 text-sm text-secondary/80 transition hover:text-secondary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
         Go Back

@@ -639,6 +639,7 @@ export async function getAssignedUnitAdmins(unitId: number) {
 
   const body = (await response.json()) as {
     data?: unknown;
+    results?: unknown;
     meta?: {
       emptyState?: {
         title?: string;
@@ -658,11 +659,18 @@ export async function getAssignedUnitAdmins(unitId: number) {
     };
   }
 
-  const admins = Array.isArray(body.data)
+  const rawAdmins = Array.isArray(body.data)
     ? body.data
+    : isRecord(body.data) && Array.isArray(body.data.results)
+      ? body.data.results
+      : Array.isArray(body.results) ? body.results : null;
+  if (!rawAdmins) {
+    return { success: false as const, message: "The server returned an unexpected assigned-admin response." };
+  }
+
+  const admins = rawAdmins
         .map((item) => normalizeAssignedAdmin(item))
-        .filter((item): item is UnitAssignedAdmin => item !== null)
-    : [];
+        .filter((item): item is UnitAssignedAdmin => item !== null);
 
   return {
     success: true as const,

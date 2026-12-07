@@ -171,7 +171,7 @@ export function CreateAudienceStep({
     <>
       <div className="mx-auto max-w-240">
         <div className="text-center">
-          <h2 className="text-[3rem] font-bold tracking-[-0.06em] text-secondary">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.06em] text-secondary">
             Who will you track attendance for?
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-base leading-6 text-secondary/75">
@@ -180,7 +180,7 @@ export function CreateAudienceStep({
           </p>
         </div>
 
-        <section className="mt-10 rounded-[0.35rem] border border-border bg-card p-8 shadow-[0_22px_50px_-38px_rgba(15,23,42,0.3)] lg:p-10">
+        <section className="mt-10 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
           <div className="space-y-5">
             <div className="flex flex-col gap-1">
               <Label htmlFor="audienceGroupName">Audience group name</Label>
@@ -272,7 +272,7 @@ export function CreateAudienceStep({
                   <div className="mt-5 max-h-72 space-y-3 overflow-y-auto pr-1">
                     {members.map((member) => (
                       <div key={member.id}>
-                        <div className="rounded-[0.35rem] bg-[#edf4ff] px-4 py-4 sm:hidden">
+                        <div className="rounded-2xl bg-[#edf4ff] px-4 py-4 sm:hidden">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="text-xs font-bold uppercase tracking-[0.14em] text-secondary/60">
@@ -309,7 +309,7 @@ export function CreateAudienceStep({
                           </button>
                         </div>
                         <div
-                          className="hidden sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.95fr)_auto_auto] sm:items-center sm:gap-4 sm:rounded-[0.35rem] sm:bg-[#edf4ff] sm:px-4 sm:py-4 sm:text-sm"
+                          className="hidden sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.95fr)_auto_auto] sm:items-center sm:gap-4 sm:rounded-2xl sm:bg-[#edf4ff] sm:px-4 sm:py-4 sm:text-sm"
                         >
                           <div className="min-w-0 flex flex-col gap-1">
                             <div className="text-xs font-bold uppercase tracking-[0.14em] text-secondary/60">
@@ -404,7 +404,7 @@ export function CreateAudienceStep({
       {showManualModal ? (
         <ModalCard title="Add members manually" subtitle="People who already have SynkUp accounts will be added immediately. People without accounts will receive an email invitation to join your organization." onClose={onCloseManualModal}>
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-[0.35rem] border border-border/70">
+            <div className="overflow-hidden rounded-2xl border border-border/70">
               <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto] sm:gap-3 sm:bg-[#fbfcfe] sm:px-4 sm:py-3 sm:text-xs sm:font-bold sm:uppercase sm:tracking-[0.14em] sm:text-secondary/60">
                 <span>Name</span>
                 <span>Email</span>
@@ -470,7 +470,7 @@ export function CreateAudienceStep({
               </div>
             </div>
 
-            <div className="rounded-[0.35rem] bg-[#eef4ff] p-4">
+            <div className="rounded-2xl bg-[#eef4ff] p-4">
               <div className="text-sm font-bold text-secondary">Add New Person</div>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -550,7 +550,7 @@ export function CreateAudienceStep({
               onChange={handleImportFileChange}
             />
             <div
-              className="flex min-h-60 flex-col items-center justify-center rounded-[0.35rem] border border-dashed border-border bg-[#fbfdff] text-center transition hover:border-primary/45 hover:bg-[#f7fcfc]"
+              className="flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-[#fbfdff] text-center transition hover:border-primary/45 hover:bg-[#f7fcfc]"
               onDragOver={(event) => event.preventDefault()}
               onDrop={handleImportDrop}
             >
@@ -574,7 +574,7 @@ export function CreateAudienceStep({
             {selectedImportFile ? (
               <div className="rounded-[0.45rem] border border-border bg-white px-4 py-3 shadow-[0_18px_40px_-34px_rgba(15,23,42,0.45)]">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.35rem] border border-[#d7ecec] bg-[#eef8f8] text-[0.65rem] font-black uppercase tracking-[-0.03em] text-primary">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#d7ecec] bg-[#eef8f8] text-[0.65rem] font-black uppercase tracking-[-0.03em] text-primary">
                     {selectedImportFile.name.toLowerCase().endsWith(".xlsx")
                       ? "XLS"
                       : "CSV"}
@@ -663,7 +663,7 @@ export function CreateAudienceStep({
       {showImportReviewModal ? (
         <ModalCard title="Import from spreadsheet" subtitle="Upload your list of users, staff, or members to get started quickly." onClose={onCloseImportReviewModal}>
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-[0.35rem] border border-border">
+            <div className="overflow-hidden rounded-2xl border border-border">
               <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3 sm:bg-[#fbfcfe] sm:px-4 sm:py-3 sm:text-[0.58rem] sm:font-bold sm:uppercase sm:tracking-[0.14em] sm:text-secondary/60">
                 <span>Name</span>
                 <span>Email</span>
@@ -720,7 +720,7 @@ export function CreateAudienceStep({
                 ))}
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[0.35rem] bg-[#ebf8f8] px-4 py-4 text-sm text-secondary/82">
+            <div className="flex items-start gap-3 rounded-2xl bg-[#ebf8f8] px-4 py-4 text-sm text-secondary/82">
               <InfoCircleIcon className="mt-0.5 h-8 w-8 text-primary" />
               <span>
                 Members without email addresses can still be added for attendance tracking,
@@ -762,7 +762,7 @@ function ActionCard({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-[0.35rem] border border-border bg-[#edf4ff] p-4 text-left transition hover:border-primary/35 hover:bg-[#e9f3ff]"
+      className="rounded-2xl border border-border bg-[#edf4ff] p-4 text-left transition hover:border-primary/35 hover:bg-[#e9f3ff]"
     >
       <div className="text-primary">{icon}</div>
       <div className="mt-3 text-base font-bold text-secondary">{title}</div>
