@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { AlertCircle, ArrowLeft, ArrowRight, Mail } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -46,9 +47,12 @@ export function CredentialsStage({
     <form className="space-y-7" onSubmit={onSubmit}>
       <div className="space-y-2">
         {organizationLogo ? (
-          <img
+          <Image
             src={organizationLogo}
             alt={`${organizationName} logo`}
+            width={160}
+            height={40}
+            unoptimized
             className="h-10 w-auto rounded-lg object-contain"
           />
         ) : null}
@@ -69,6 +73,8 @@ export function CredentialsStage({
           <Input
             id="signin-email"
             type="email"
+            autoComplete="email"
+            required
             value={email}
             onChange={(event) => onEmailChange(event.target.value)}
             placeholder="name@company.com"
@@ -92,6 +98,8 @@ export function CredentialsStage({
           <Input
             id="signin-password"
             type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            required
             value={password}
             onChange={(event) => onPasswordChange(event.target.value)}
             placeholder="Enter your password"

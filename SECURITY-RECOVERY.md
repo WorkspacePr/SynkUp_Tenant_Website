@@ -1,6 +1,7 @@
 # Security recovery review
 
-Prepared 30 October 2026. Source branch: main at f3bd4640d59ecf0e986397d377b06229d3284964.
+Prepared 30 October 2026. Source branch: develop at ef056c1635244ce34cf84f07219fc262f82ff080.
+Prepared 30 October 2026. Source branch: staging at 330c84d3bc4caeb9b83e798b5f5175f19103c3ae.
 
 The confirmed api.js worm, package launchers, appended PostCSS loader and worm helper exclusions are removed. The develop branch helper file is excluded. Branch-specific history is preserved; no history rewrite is included.
 

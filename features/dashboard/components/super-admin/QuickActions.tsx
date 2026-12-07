@@ -1,5 +1,7 @@
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/utils";
+import Link from "next/link";
+import { dashboardDestination, type DashboardRole } from "@/features/dashboard/components/showcase/dashboard-navigation";
 
 import { renderWidgetState } from "./DashboardStates";
 import type { DashboardWidgetState, QuickAction } from "./types";
@@ -7,10 +9,12 @@ import type { DashboardWidgetState, QuickAction } from "./types";
 export function QuickActions({
   darkMode,
   actions,
+  role,
   state = "default",
 }: {
   darkMode: boolean;
   actions: QuickAction[];
+  role: DashboardRole;
   state?: DashboardWidgetState;
 }) {
   const stateContent = renderWidgetState({
@@ -46,12 +50,15 @@ export function QuickActions({
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       {actions.map((action) => {
         const Icon = action.icon;
+        const href = dashboardDestination(action.id, role);
+        if (!href) return null;
+        const title = ({ "add-user": "Manage users", "import-users": "User imports", "view-members": "View members", "create-unit": "Manage units", "create-audience": "Manage audiences", "create-session": "Manage sessions", "view-attendance": "View attendance", "export-report": "View reports", "review-issues": "Review attendance" } as Record<string, string>)[action.id] ?? action.title;
 
         return (
-          <button
+          <Link
             key={action.id}
-            type="button"
-            className="text-left"
+            href={href}
+            className="text-left focus-visible:rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Card
               className={cn(
@@ -72,10 +79,10 @@ export function QuickActions({
                 <Icon className="h-5 w-5" />
               </div>
               <div className="mt-8 border-t border-black/5 pt-4 dark:border-white/8">
-                <div className="text-base font-semibold">{action.title}</div>
+                <div className="text-base font-semibold">{title}</div>
               </div>
             </Card>
-          </button>
+          </Link>
         );
       })}
     </div>

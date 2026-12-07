@@ -73,10 +73,10 @@ export function CreationReviewStep({
 
       <ReviewCard label="Subdomain" onEdit={() => onEdit("organisation")}>
         <div className="text-xl font-bold tracking-[-0.04em] text-secondary">
-          {subdomain ? `${subdomain}.synkup.io` : ""}
+          {subdomain ? `${subdomain}.synkup.app` : ""}
         </div>
-        <div className="mt-4 rounded-md bg-[#fff2f0] px-3 py-2 text-xs text-[#d15353]">
-          Secure SSL will be provisioned upon creation.
+        <div className="mt-4 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+          This is the address administrators will use to find your organisation.
         </div>
       </ReviewCard>
 

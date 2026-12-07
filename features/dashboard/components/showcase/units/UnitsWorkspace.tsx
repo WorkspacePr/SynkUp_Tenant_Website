@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   DashboardToast,
   type DashboardToastTone,
@@ -19,11 +18,11 @@ import {
   type TenantUnitsPlanUsage,
 } from "@/features/dashboard/api/tenant-units";
 import { getReferenceData } from "@/features/onboarding/api/tenant-onboarding";
+import { getTenantAudiences } from "@/features/dashboard/api/tenant-audiences";
+import { SideDrawer } from "@/components/ui/SideDrawer";
 import { readTenantLoginContext } from "@/lib/auth/tenant-session";
 import { formatDate, formatNumber } from "@/lib/formatters";
-import { cn } from "@/utils";
 import {
-  AUDIENCE_LOOKUP,
   OVERVIEW_METRICS,
   PLAN_UNIT_LIMIT,
   UNLIMITED_UNITS,
@@ -32,6 +31,7 @@ import { CreateUnitModal } from "./modals";
 import { UnitDetailSkeleton, UnitsEmptyState } from "./shared";
 import type {
   OverviewMetric,
+  AudienceSummary,
   AssignedUnitAdmin,
   UnitLifecycleStatus,
   UnitSummary,
@@ -248,11 +248,18 @@ function createOverviewMetrics(summaryCards: TenantUnitOverviewSummaryCards): Ov
 export function UnitsWorkspace({
   darkMode,
   role,
+  accessRole,
+  allowedUnitIds,
   view,
-  selectedUnitId,
 }: UnitsWorkspaceProps) {
-  const router = useRouter();
+  const canCreateUnits = accessRole === "super";
+  const allowedUnitIdsKey = (allowedUnitIds ?? []).join(",");
+  const allowedUnitIdSet = useMemo(
+    () => accessRole === "super" ? null : new Set(allowedUnitIdsKey.split(",").filter(Boolean).map(Number)),
+    [accessRole, allowedUnitIdsKey],
+  );
   const [createUnitOpen, setCreateUnitOpen] = useState(false);
+  const [openedUnitId, setOpenedUnitId] = useState<number | null>(null);
   const [units, setUnits] = useState<UnitSummary[]>([]);
   const [query, setQuery] = useState("");
   const [ordering, setOrdering] = useState("-created_at");
@@ -286,12 +293,21 @@ export function UnitsWorkspace({
   const [detailUnit, setDetailUnit] = useState<UnitSummary | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
   const [detailError, setDetailError] = useState("");
+  const [detailAudiences, setDetailAudiences] = useState<{ unitId: number; items: AudienceSummary[] } | null>(null);
   const [overviewUnits, setOverviewUnits] = useState<UnitSummary[]>([]);
   const [overviewMetrics, setOverviewMetrics] = useState<OverviewMetric[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState("");
   const [overviewPlanUsage, setOverviewPlanUsage] = useState<TenantUnitsPlanUsage | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
+
+  function openUnit(unit: UnitSummary) {
+    setOpenedUnitId(unit.id);
+  }
+
+  function closeUnit() {
+    setOpenedUnitId(null);
+  }
 
   function showToast(
     tone: DashboardToastTone,
@@ -307,6 +323,20 @@ export function UnitsWorkspace({
     nextOrdering = ordering,
   ) => {
     setError("");
+    if (allowedUnitIdSet) {
+      const results = await Promise.all([...allowedUnitIdSet].map((id) => getTenantUnitDetail(id)));
+      const visibleUnits = results
+        .filter((result) => result.success && result.data)
+        .map((result) => mapUnitDetail(result.data as TenantUnitDetail))
+        .filter((unit) => unit.name.toLowerCase().includes(nextQuery.toLowerCase()));
+      if (results.some((result) => !result.success)) {
+        setError("Some assigned units could not be loaded.");
+      }
+      setUnits(visibleUnits);
+      setPagination({ page: 1, pageSize: visibleUnits.length, total: visibleUnits.length, totalPages: 1, hasNext: false, hasPrevious: false });
+      setHasLoadedUnits(true);
+      return;
+    }
     const result = await getTenantUnits({
       page: nextPage,
       search: nextQuery,
@@ -316,12 +346,12 @@ export function UnitsWorkspace({
     if (!result.success) {
       setError(result.message);
       showToast("error", "Unable to load units", result.message);
-      setUnits([]);
       setHasLoadedUnits(true);
       return;
     }
 
-    setUnits(result.data.data.map(mapUnit));
+    const visibleUnits = result.data.data.map(mapUnit);
+    setUnits(visibleUnits);
     setPagination(result.data.meta.pagination);
     setPlanUsage(result.data.planUsage ?? null);
     setHasLoadedUnits(true);
@@ -347,17 +377,12 @@ export function UnitsWorkspace({
           name: admin.name,
           email: admin.email,
           role:
-          admin.role === "Lead Unit Admin" ||
-          admin.role === "Unit Admin" ||
-          admin.role === "Read-Only Admin"
-            ? admin.role
-            : "Unit Admin",
+          admin.role.toLowerCase().replaceAll("_", " ").includes("lead") ? "Lead Unit Admin"
+            : admin.role.toLowerCase().replaceAll("_", " ").includes("read") ? "Read-Only Admin"
+              : "Unit Admin",
         status:
-          admin.status === "Active" ||
-          admin.status === "Inactive" ||
-          admin.status === "Pending"
-            ? admin.status
-            : "Active",
+          admin.status.toLowerCase() === "inactive" ? "Inactive"
+            : admin.status.toLowerCase() === "pending" ? "Pending" : "Active",
         lastActive: admin.last_active,
       })),
     );
@@ -365,7 +390,7 @@ export function UnitsWorkspace({
   };
 
   useEffect(() => {
-    if (view !== "overview" && view !== "detail") {
+    if (view !== "overview") {
       return;
     }
 
@@ -374,6 +399,16 @@ export function UnitsWorkspace({
     const loadOverview = async () => {
       setOverviewLoading(true);
       setOverviewError("");
+      if (allowedUnitIdSet) {
+        const results = await Promise.all([...allowedUnitIdSet].map((id) => getTenantUnitDetail(id)));
+        if (cancelled) return;
+        const visibleUnits = results.filter((result) => result.success && result.data).map((result) => mapUnitDetail(result.data as TenantUnitDetail));
+        setOverviewUnits(visibleUnits);
+        setOverviewMetrics(createMetrics(visibleUnits));
+        setOverviewError(results.some((result) => !result.success) ? "Some assigned units could not be loaded." : "");
+        setOverviewLoading(false);
+        return;
+      }
       const result = await getTenantUnitsOverview();
 
       if (cancelled) {
@@ -389,7 +424,8 @@ export function UnitsWorkspace({
         return;
       }
 
-      setOverviewUnits(result.data.data.featuredUnits.map(mapUnit));
+      const visibleOverviewUnits = result.data.data.featuredUnits.map(mapUnit);
+      setOverviewUnits(visibleOverviewUnits);
       setOverviewMetrics(createOverviewMetrics(result.data.data.summaryCards));
       setOverviewPlanUsage(result.data.planUsage ?? null);
       setOverviewLoading(false);
@@ -400,7 +436,7 @@ export function UnitsWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [view]);
+  }, [view, allowedUnitIdSet]);
 
   useEffect(() => {
     const loadSupportData = async () => {
@@ -454,15 +490,19 @@ export function UnitsWorkspace({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [hasLoadedUnits, page, query, ordering]);
+  }, [hasLoadedUnits, page, query, ordering, allowedUnitIdSet]);
 
   useEffect(() => {
-    if (view !== "detail") {
+    if (openedUnitId === null) {
       return;
     }
 
-    const unitId = selectedUnitId ?? units[0]?.id;
+    const unitId = openedUnitId;
     if (!unitId) {
+      return;
+    }
+
+    if (allowedUnitIdSet && !allowedUnitIdSet.has(unitId)) {
       return;
     }
 
@@ -502,17 +542,29 @@ export function UnitsWorkspace({
     };
 
     void loadDetail();
-    void loadAssignedAdminsForUnit(unitId);
+    void getTenantAudiences({ unit_id: unitId, page_size: 100 }).then((result) => {
+      if (cancelled) return;
+      if (result.success) {
+        setDetailAudiences({ unitId, items: result.data.results.filter((audience) => audience.unit === unitId).map((audience) => ({
+          name: audience.name,
+          admin: "—",
+          totalUsers: audience.member_count === undefined ? "—" : formatCount(audience.member_count),
+          status: audience.is_archived ? "ARCHIVED" : audience.is_active ? "ACTIVE" : "INACTIVE",
+        })) });
+      }
+    });
+    void Promise.resolve().then(() => {
+      if (!cancelled) void loadAssignedAdminsForUnit(unitId);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [selectedUnitId, units, view]);
+  }, [allowedUnitIdSet, openedUnitId]);
 
   const primaryUnit =
-    detailUnit ??
-    units.find((unit) => unit.id === selectedUnitId) ??
-    units[0];
+    (detailUnit?.id === openedUnitId ? detailUnit : null) ??
+    units.find((unit) => unit.id === openedUnitId);
   const totalUnits = planUsage?.units_used ?? pagination.total ?? units.length;
   const unitLimit = planUsage?.unit_limit ?? PLAN_UNIT_LIMIT;
   const unitUsageText =
@@ -543,16 +595,17 @@ export function UnitsWorkspace({
   return (
     <>
       <section className="pb-10">
-        {view === "overview" || view === "detail" ? (
+        {view === "overview" ? (
           <UnitsOverview
             darkMode={darkMode}
             onOpenCreateUnit={() => setCreateUnitOpen(true)}
+            canCreateUnits={canCreateUnits}
             unitUsageText={overviewUnitUsageText}
             planLimitReached={overviewPlanLimitReached}
             gridUnits={overviewUnits}
             tableUnits={units}
-            loading={overviewLoading}
-            tableLoading={tableLoading || loading}
+            loading={overviewLoading || loading}
+            tableLoading={tableLoading}
             error={overviewError}
             tableError={error}
             query={query}
@@ -575,22 +628,22 @@ export function UnitsWorkspace({
               setPage((current) => Math.min(pagination.totalPages, current + 1))
             }
             onPageChange={setPage}
-            onOpenUnit={(unit) =>
-              router.push(`/dashboard/units/${unit.id}`)
-            }
+            onOpenUnit={openUnit}
             metrics={overviewMetrics}
           />
         ) : null}
 
         {view === "list" ? (
           <UnitsList
+            onOpenUnit={openUnit}
             darkMode={darkMode}
             onOpenCreateUnit={() => setCreateUnitOpen(true)}
+            canCreateUnits={canCreateUnits}
             unitUsageText={unitUsageText}
             planLimitReached={planLimitReached}
             units={units}
             loading={loading}
-            tableLoading={tableLoading || loading}
+            tableLoading={tableLoading}
             error={error}
             query={query}
             onQueryChange={(value) => {
@@ -616,29 +669,16 @@ export function UnitsWorkspace({
           />
         ) : null}
 
-        {view === "detail" ? (
+        {openedUnitId !== null ? (
           detailLoading && !primaryUnit ? (
-            <div
-              className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm"
-              onMouseDown={() => router.push("/dashboard/units")}
-            >
-              <aside
-                className={cn(
-                  "scrollbar-dashboard ml-auto h-full w-full max-w-[760px] overflow-y-auto border-l p-5 shadow-2xl sm:p-6",
-                  darkMode
-                    ? "border-slate-700 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-950",
-                )}
-                onMouseDown={(event) => event.stopPropagation()}
-              >
-                <UnitDetailSkeleton darkMode={darkMode} />
-              </aside>
-            </div>
+            <SideDrawer title="Unit profile" description="Loading unit details..." onClose={closeUnit} darkMode={darkMode} busy>
+              <div className="p-5 sm:p-6"><UnitDetailSkeleton darkMode={darkMode} /></div>
+            </SideDrawer>
           ) : primaryUnit ? (
             <UnitDetail
               darkMode={darkMode}
               unit={primaryUnit}
-              audiences={AUDIENCE_LOOKUP[primaryUnit.id] ?? []}
+              audiences={detailAudiences?.unitId === primaryUnit.id ? detailAudiences.items : []}
               assignedAdmins={assignedAdmins}
               availableUnits={units.filter((unitValue) => unitValue.id !== primaryUnit.id)}
               isUnitRole={role === "unit"}
@@ -651,7 +691,8 @@ export function UnitsWorkspace({
               countryOptions={countryOptions}
               adminOptions={adminOptions}
               adminOptionsNote={adminOptionsNote}
-              onClose={() => router.push("/dashboard/units")}
+              onClose={closeUnit}
+              onViewUnit={(id) => setOpenedUnitId(id)}
               onUnitUpdated={async () => {
                 const unitId = primaryUnit.id;
                 await loadUnits(page, query, ordering);
@@ -701,7 +742,8 @@ export function UnitsWorkspace({
         ) : null}
       </section>
 
-      <CreateUnitModal
+      {canCreateUnits ? <CreateUnitModal
+        onViewUnit={(id) => { setCreateUnitOpen(false); setOpenedUnitId(id); }}
         darkMode={darkMode}
         open={createUnitOpen}
         onClose={() => setCreateUnitOpen(false)}
@@ -720,7 +762,7 @@ export function UnitsWorkspace({
             "The new unit was created successfully.",
           );
         }}
-      />
+      /> : null}
       {toast ? (
         <DashboardToast
           tone={toast.tone}

@@ -20,6 +20,7 @@ type ShowcaseSidebarProps = {
   onThemeChange: (value: "light" | "dark") => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  navigationDisabled?: boolean;
 };
 
 export function ShowcaseSidebar({
@@ -34,9 +35,10 @@ export function ShowcaseSidebar({
   onThemeChange,
   mobileOpen,
   onCloseMobile,
+  navigationDisabled = false,
 }: ShowcaseSidebarProps) {
   const sidebarContent = (
-    <div className="flex min-h-full flex-col px-5 py-6">
+    <div className="flex min-h-full flex-col px-4 py-5 sm:px-5 sm:py-6">
       <div>
         <BrandLogo
           priority
@@ -45,7 +47,7 @@ export function ShowcaseSidebar({
           imageClassName="h-12 w-12"
           labelClassName={cn(
             "text-[30px] font-semibold tracking-tighter",
-            darkMode ? "text-white" : "text-[#2d3b1f]",
+            "text-foreground",
           )}
         />
 
@@ -55,7 +57,9 @@ export function ShowcaseSidebar({
           </div>
         ) : null}
 
-        <nav className="space-y-1.5">
+        <nav
+          className={cn("space-y-1.5", navigationDisabled && "pointer-events-none opacity-45")}
+        >
           {navMain.map((item) => (
             <SidebarItem
               key={item.label}
@@ -93,7 +97,9 @@ export function ShowcaseSidebar({
           </div>
         ) : null}
 
-        <nav className="space-y-1.5">
+        <nav
+          className={cn("space-y-1.5", navigationDisabled && "pointer-events-none opacity-45")}
+        >
           {navBottom.map((item) => (
             <SidebarItem
               key={item.label}
@@ -120,19 +126,19 @@ export function ShowcaseSidebar({
 
       <aside
         className={cn(
-          "scrollbar-dashboard fixed inset-y-0 left-0 z-40 w-[88vw] max-w-84 overflow-y-auto border-r transition-transform duration-300 lg:hidden",
+          "scrollbar-dashboard fixed inset-y-0 left-0 z-40 w-[88vw] max-w-84 overflow-y-auto border-r border-border bg-card transition-transform duration-300 lg:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
-          darkMode ? "border-slate-800 bg-[#0b1420]" : "border-slate-100 bg-white",
         )}
+        aria-label="Dashboard navigation"
+        aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
         <div className="flex items-center justify-end px-5 pt-4">
           <button
             type="button"
             onClick={onCloseMobile}
-            className={cn(
-              "inline-flex h-10 w-10 items-center justify-center rounded-xl",
-              darkMode ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700",
-            )}
+            aria-label="Close navigation"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -142,10 +148,10 @@ export function ShowcaseSidebar({
 
       <aside
         className={cn(
-          "scrollbar-dashboard hidden h-screen shrink-0 overflow-y-auto border-r transition-all duration-300 lg:block",
+          "scrollbar-dashboard hidden h-screen shrink-0 overflow-y-auto border-r border-border bg-card transition-all duration-300 lg:block",
           sidebarCollapsed ? "w-24" : "w-75",
-          darkMode ? "border-slate-800 bg-[#0b1420]" : "border-slate-100 bg-white",
         )}
+        aria-label="Dashboard navigation"
       >
         {sidebarContent}
       </aside>

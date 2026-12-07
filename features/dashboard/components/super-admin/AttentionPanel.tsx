@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, ArrowRight, BellDot, CheckCheck, CircleX, ShieldAlert } from "lucide-react";
 
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { dashboardDestination, type DashboardRole } from "@/features/dashboard/components/showcase/dashboard-navigation";
 import { cn } from "@/utils";
 
 import { renderWidgetState } from "./DashboardStates";
@@ -38,18 +38,15 @@ function severityStyle(severity: AttentionItem["severity"]) {
 export function AttentionPanel({
   darkMode,
   items,
+  role,
   state = "default",
 }: {
   darkMode: boolean;
   items: AttentionItem[];
+  role: DashboardRole;
   state?: DashboardWidgetState;
 }) {
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-
-  const visibleItems = useMemo(
-    () => items.filter((item) => !dismissedIds.includes(item.id)).slice(0, 5),
-    [dismissedIds, items],
-  );
+  const visibleItems = items.slice(0, 5);
 
   const stateContent = renderWidgetState({
     darkMode,
@@ -112,6 +109,14 @@ export function AttentionPanel({
         {visibleItems.map((item) => {
           const style = severityStyle(item.severity);
           const Icon = style.icon;
+          const actionUrl = item.reference?.action_url;
+          const sessionId = item.reference?.session_id;
+          const destination = dashboardDestination(item.actionType ?? "", role);
+          const href = typeof actionUrl === "string" && /^\/dashboard\/(users|units|audience|sessions|attendance|reports)([/?#]|$)/.test(actionUrl)
+            ? actionUrl
+            : destination && (typeof sessionId === "string" || typeof sessionId === "number") && ["session", "attendance_record"].includes(item.actionType ?? "")
+              ? `${destination}&sessionId=${encodeURIComponent(String(sessionId))}`
+              : destination;
 
           return (
             <div
@@ -144,25 +149,9 @@ export function AttentionPanel({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <Button className="min-h-11 rounded-lg px-4 py-2.5 text-sm">
-                  {item.actionLabel}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDismissedIds((current) => [...current, item.id])
-                  }
-                  className={cn(
-                    "inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold transition",
-                    darkMode
-                      ? "border-slate-700 text-slate-300 hover:text-white"
-                      : "border-slate-200 text-slate-500 hover:text-slate-900",
-                  )}
-                  aria-label={`Dismiss ${item.title}`}
-                >
-                  Dismiss
-                </button>
+                {href ? <Link href={href} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {item.actionLabel}<ArrowRight className="h-4 w-4" />
+                </Link> : null}
               </div>
             </div>
           );
